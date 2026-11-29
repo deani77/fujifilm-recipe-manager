@@ -28,6 +28,12 @@ struct LibraryView: View {
             }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
+    private func recipeSubtitle(_ recipe: Recipe) -> String {
+        let simulation = recipe.parameters["filmSimulation"]?.displayText ?? "Simulation unspecified"
+        guard case .number(let slot)? = recipe.fields["cameraImport"]?.object?["bank"] else { return simulation }
+        return "\(simulation) · C\(NSDecimalNumber(decimal: slot).stringValue)"
+    }
+
     var body: some View {
         NavigationSplitView {
             VStack(alignment: .leading, spacing: 0) {
@@ -35,7 +41,7 @@ struct LibraryView: View {
                     ForEach(filtered) { recipe in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(recipe.name).font(.headline)
-                            Text(recipe.parameters["filmSimulation"]?.displayText ?? "Simulation unspecified")
+                            Text(recipeSubtitle(recipe))
                                 .font(.caption).foregroundStyle(.secondary)
                         }.padding(.vertical, 4).tag(recipe.id)
                     }
