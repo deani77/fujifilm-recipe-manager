@@ -17,6 +17,7 @@ struct LibraryView: View {
     @State private var editing: Recipe?
     @State private var deleting: Recipe?
     @State private var showInspector = false
+    @State private var confirmDownload = false
     private var selected: Recipe? { model.document.recipes.first { $0.id == model.selectedID } }
     private var filtered: [Recipe] {
         model.document.recipes
@@ -102,13 +103,21 @@ struct LibraryView: View {
             }
             .accessibilityLabel("Library")
             .help("Import, export or reload your recipe library")
+            Button("Download C1–C4", systemImage: "arrow.down.to.line") { confirmDownload = true }
+                .disabled(!model.canSave || model.isDownloading)
             Button("Camera inspector", systemImage: "camera") { showInspector = true }
+                .disabled(model.isDownloading)
         }
         .safeAreaInset(edge: .bottom) {
             if let notice = model.notice { Text(notice).font(.caption).foregroundStyle(.secondary).padding(8) }
         }
         .sheet(item: $editing) { recipe in RecipeEditor(recipe: recipe) { model.save($0) ? nil : model.message ?? "Unable to save the library." } }
         .sheet(isPresented: $showInspector) { InspectorView() }
+        .confirmationDialog("Download C1–C4 from the camera?", isPresented: $confirmDownload, titleVisibility: .visible) {
+            Button("Download C1–C4") { model.downloadCameraRecipes() }
+        } message: {
+            Text("Connect one X-M5 in USB RAW CONV./BACKUP RESTORE mode and keep an untouched official settings backup. The app cycles through the edit slots and restores the original selection.")
+        }
         .alert("Library error", isPresented: Binding(get: { model.message != nil && editing == nil }, set: { if !$0 { model.message = nil } })) {
             Button("OK") { model.message = nil }
         } message: { Text(model.message ?? "") }
