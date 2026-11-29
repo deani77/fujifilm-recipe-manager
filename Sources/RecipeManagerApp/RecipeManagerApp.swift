@@ -19,7 +19,13 @@ struct LibraryView: View {
     @State private var showInspector = false
     private var selected: Recipe? { model.document.recipes.first { $0.id == model.selectedID } }
     private var filtered: [Recipe] {
-        model.document.recipes.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) || $0[text: "author"].localizedCaseInsensitiveContains(search) }
+        model.document.recipes
+            .filter { recipe in
+                search.isEmpty
+                    || recipe.name.localizedCaseInsensitiveContains(search)
+                    || recipe[text: "author"].localizedCaseInsensitiveContains(search)
+            }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     var body: some View {
         NavigationSplitView {
