@@ -9,4 +9,4 @@ swift run --package-path Linux RecipeManagerLinux ~/Downloads/Recipe-Library.jso
 
 Pass any Recipe Manager JSON library exported from the Mac app. With no argument, the preview looks for `fujifilm-recipe-manager/library.json` under `$XDG_DATA_HOME` or `~/.local/share`.
 
-The preview supports browsing, searching, selecting recipes and reloading the file from the Library menu. Editing, import/export from the UI, and camera actions are shown in their planned positions and disabled. It uses the same Swift recipe model, JSON reader and adjustment order as macOS.
+The preview supports browsing, searching, creating recipes, and reloading the file from the Library menu. New recipes are saved to the selected library file. Use a copy of an exported library when testing. Editing existing recipes, import/export from the UI, and camera actions are disabled in this preview. It uses the same Swift recipe model, JSON reader and adjustment order as macOS.
