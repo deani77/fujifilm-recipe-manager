@@ -51,7 +51,15 @@ public struct RecipeParameter: Identifiable {
                     "Fluorescent 2", "Fluorescent 3", "Incandescent", "Underwater"]
         case "dynamicRange": return ["Auto", "DR100", "DR200", "DR400"]
         case "dynamicRangePriority": return ["Auto", "Strong", "Weak", "Off"]
-        default: return []
+        default:
+            guard let bounds, let step, step > 0 else { return [] }
+            var choices: [String] = []
+            var value = bounds.lowerBound
+            while value <= bounds.upperBound {
+                choices.append(NSDecimalNumber(decimal: value).stringValue)
+                value += step
+            }
+            return choices
         }
     }
 
