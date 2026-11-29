@@ -10,6 +10,10 @@ private final class LibraryWindow {
     private var visibleRecipes: [Recipe] = []
     private var query = ""
     private var window: Widget?
+    private var editor: Widget?
+    private var editorEntries: [String: Widget] = [:]
+    private var editorError: Widget?
+    private lazy var newRecipe = gtk_button_new_with_label("New recipe")!
     private lazy var list = gtk_list_box_new()!
     private lazy var detail = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12)!
     private lazy var footer = recipe_label("Offline library")!
@@ -35,7 +39,8 @@ private final class LibraryWindow {
         recipe_add(menu, unavailable("Import JSON…"))
         recipe_add(menu, unavailable("Export library…"))
         recipe_add(menu, reload)
-        recipe_header_add(header, unavailable("New recipe"))
+        recipe_on_click(newRecipe, { _, context in owner(context).openEditor() }, context)
+        recipe_header_add(header, newRecipe)
         recipe_header_add(header, recipe_menu(menu))
         recipe_header_add(header, unavailable("Download C1–C4"))
         recipe_header_add(header, unavailable("Camera inspector"))
@@ -71,14 +76,102 @@ private final class LibraryWindow {
         do {
             document = try repository.load()
             recipe_set_text(status, "")
+            gtk_widget_set_sensitive(newRecipe, 1)
         } catch {
             document = RecipeDocument()
+            gtk_widget_set_sensitive(newRecipe, 0)
             recipe_set_text(status, error.localizedDescription)
         }
         refresh()
     }
 
-    private func refresh() {
+    private func openEditor() {
+        guard let window, editor == nil else { return }
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        let content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12)!
+        let form = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10)!
+        inset(content, by: 16)
+        recipe_add(form, label("Details", style: "title-3"))
+        addEditorField("name", "Name", to: form)
+        addEditorField("author", "Author", to: form)
+        addEditorField("source", "Source", to: form)
+        addEditorField("notes", "Notes", to: form)
+        recipe_add(form, label("Rendering settings", style: "title-3"))
+        for parameter in RecipeParameter.all {
+            addEditorField(parameter.id, parameter.label, hint: parameter.hint, to: form)
+        }
+        recipe_add(content, recipe_scroll(form))
+
+        let error = label("")
+        gtk_widget_add_css_class(error, "error")
+        editorError = error
+        recipe_add(content, error)
+        let actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)!
+        gtk_widget_set_halign(actions, GTK_ALIGN_END)
+        let cancel = gtk_button_new_with_label("Cancel")!
+        let save = gtk_button_new_with_label("Save recipe")!
+        gtk_widget_add_css_class(save, "suggested-action")
+        recipe_on_click(cancel, { _, context in owner(context).closeEditor() }, context)
+        recipe_on_click(save, { _, context in owner(context).saveRecipe() }, context)
+        recipe_add(actions, cancel)
+        recipe_add(actions, save)
+        recipe_add(content, actions)
+
+        let dialog = recipe_editor(window, content, { _, context in
+            let window = owner(context)
+            window.editorEntries.removeAll()
+            window.editorError = nil
+            window.editor = nil
+            return 0
+        }, context)!
+        editor = dialog
+        recipe_present(dialog)
+        gtk_widget_grab_focus(editorEntries["name"])
+    }
+
+    private func addEditorField(_ key: String, _ title: String, hint: String? = nil, to form: Widget) {
+        let entry = gtk_entry_new()!
+        let caption = label(title)
+        recipe_label_entry(caption, entry)
+        if let hint { gtk_widget_set_tooltip_text(entry, hint) }
+        recipe_add(form, caption)
+        recipe_add(form, entry)
+        editorEntries[key] = entry
+    }
+
+    private func closeEditor() {
+        if let editor { recipe_close(editor) }
+    }
+
+    private func saveRecipe() {
+        func text(_ key: String) -> String {
+            guard let entry = editorEntries[key], let value = recipe_entry_text(entry) else { return "" }
+            return String(cString: value)
+        }
+        do {
+            let name = text("name").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { throw LibraryError.invalid("name is required") }
+            var recipe = Recipe(name: name)
+            for key in ["author", "source", "notes"] where !text(key).isEmpty {
+                recipe[text: key] = text(key)
+            }
+            var settings: [String: JSONValue] = [:]
+            for parameter in RecipeParameter.all {
+                settings[parameter.id] = try parameter.parse(text(parameter.id))
+            }
+            recipe.parameters = settings
+            var candidate = document
+            candidate.recipes.append(recipe)
+            try repository.save(candidate)
+            document = candidate
+            refresh(selectedID: recipe.id)
+            closeEditor()
+        } catch {
+            if let editorError { recipe_set_text(editorError, error.localizedDescription) }
+        }
+    }
+
+    private func refresh(selectedID: UUID? = nil) {
         recipe_clear_rows(list)
         visibleRecipes = document.recipes
             .filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)
@@ -93,7 +186,8 @@ private final class LibraryWindow {
         }
         recipe_set_text(footer, "\(document.recipes.count) recipes · Offline library")
         show(nil)
-        recipe_select_first(list)
+        let index = visibleRecipes.firstIndex { $0.id == selectedID } ?? 0
+        recipe_select_row(list, Int32(index))
     }
 
     private func show(_ index: Int?) {
