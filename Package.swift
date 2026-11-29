@@ -11,8 +11,9 @@ let package = Package(
     ],
     targets: [
         .target(name: "RecipeCore"),
-        .executableTarget(name: "RecipeManagerApp", dependencies: ["RecipeCore"]),
-        .executableTarget(name: "RecipeCameraImport", dependencies: ["RecipeCore"]),
+        .target(name: "RecipeCameraTransport", dependencies: ["RecipeCore"]),
+        .executableTarget(name: "RecipeManagerApp", dependencies: ["RecipeCore", "RecipeCameraTransport"]),
+        .executableTarget(name: "RecipeCameraImport", dependencies: ["RecipeCore", "RecipeCameraTransport"]),
         .testTarget(name: "RecipeCoreTests", dependencies: ["RecipeCore"], resources: [.copy("Fixtures")])
     ]
 )
