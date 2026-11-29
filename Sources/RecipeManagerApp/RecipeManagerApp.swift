@@ -1,13 +1,37 @@
+import AppKit
 import SwiftUI
 import RecipeCore
 
 @main
 struct RecipeManagerApp: App {
-    @StateObject private var library = LibraryModel()
+    @NSApplicationDelegateAdaptor(RecipeManagerAppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup("Fujifilm Recipe Manager") {
-            LibraryView(model: library)
+            LibraryView(model: appDelegate.library)
         }
+    }
+}
+
+@MainActor
+final class RecipeManagerAppDelegate: NSObject, NSApplicationDelegate {
+    lazy var library = LibraryModel()
+    private var showingQuitWarning = false
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard library.isDownloading else { return .terminateNow }
+        if !showingQuitWarning {
+            showingQuitWarning = true
+            DispatchQueue.main.async { [self] in
+                let alert = NSAlert()
+                alert.messageText = "Camera download in progress"
+                alert.informativeText = "The app is staying open so it can finish the download and verify the original camera slot. You can quit when the download finishes or reports an error."
+                alert.addButton(withTitle: "OK")
+                alert.runModal()
+                showingQuitWarning = false
+            }
+        }
+        return .terminateCancel
     }
 }
 
