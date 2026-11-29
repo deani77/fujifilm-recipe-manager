@@ -11,7 +11,7 @@ private final class LibraryWindow {
     private var query = ""
     private var window: Widget?
     private var editor: Widget?
-    private var editorEntries: [String: Widget] = [:]
+    private var editorFields: [String: (widget: Widget, choices: [String])] = [:]
     private var editorError: Widget?
     private lazy var newRecipe = gtk_button_new_with_label("New recipe")!
     private lazy var list = gtk_list_box_new()!
@@ -98,7 +98,7 @@ private final class LibraryWindow {
         addEditorField("notes", "Notes", to: form)
         recipe_add(form, label("Rendering settings", style: "title-3"))
         for parameter in RecipeParameter.all {
-            addEditorField(parameter.id, parameter.label, hint: parameter.hint, to: form)
+            addEditorField(parameter.id, parameter.label, hint: parameter.hint, choices: parameter.choices, to: form)
         }
         recipe_add(content, recipe_scroll(form))
 
@@ -119,24 +119,31 @@ private final class LibraryWindow {
 
         let dialog = recipe_editor(window, content, { _, context in
             let window = owner(context)
-            window.editorEntries.removeAll()
+            window.editorFields.removeAll()
             window.editorError = nil
             window.editor = nil
             return 0
         }, context)!
         editor = dialog
         recipe_present(dialog)
-        gtk_widget_grab_focus(editorEntries["name"])
+        gtk_widget_grab_focus(editorFields["name"]?.widget)
     }
 
-    private func addEditorField(_ key: String, _ title: String, hint: String? = nil, to form: Widget) {
-        let entry = gtk_entry_new()!
+    private func addEditorField(_ key: String, _ title: String, hint: String? = nil,
+                                choices: [String] = [], to form: Widget) {
+        let field: Widget
+        if choices.isEmpty {
+            field = gtk_entry_new()!
+        } else {
+            field = recipe_dropdown()!
+            for choice in choices { recipe_dropdown_add(field, choice) }
+        }
         let caption = label(title)
-        recipe_label_entry(caption, entry)
-        if let hint { gtk_widget_set_tooltip_text(entry, hint) }
+        recipe_label_entry(caption, field)
+        if let hint { gtk_widget_set_tooltip_text(field, hint) }
         recipe_add(form, caption)
-        recipe_add(form, entry)
-        editorEntries[key] = entry
+        recipe_add(form, field)
+        editorFields[key] = (field, choices)
     }
 
     private func closeEditor() {
@@ -145,7 +152,12 @@ private final class LibraryWindow {
 
     private func saveRecipe() {
         func text(_ key: String) -> String {
-            guard let entry = editorEntries[key], let value = recipe_entry_text(entry) else { return "" }
+            guard let field = editorFields[key] else { return "" }
+            if !field.choices.isEmpty {
+                let index = Int(recipe_dropdown_index(field.widget)) - 1
+                return field.choices.indices.contains(index) ? field.choices[index] : ""
+            }
+            guard let value = recipe_entry_text(field.widget) else { return "" }
             return String(cString: value)
         }
         do {
