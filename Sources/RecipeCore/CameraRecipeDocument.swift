@@ -38,7 +38,8 @@ public enum CameraRecipeDocument {
                       let parsed = try? spec.parse(NSDecimalNumber(decimal: value).stringValue) else { return }
                 recipe.parameters[key] = parsed
             }
-            text(.filmSimulation, "filmSimulation", [1:"Provia",2:"Velvia",3:"Astia",4:"Pro Neg. Hi",5:"Pro Neg. Std",6:"Monochrome",7:"Monochrome + Ye",8:"Monochrome + R",9:"Monochrome + G",10:"Sepia",11:"Classic Chrome",12:"Acros",13:"Acros + Ye",14:"Acros + R",15:"Acros + G",16:"Eterna",17:"Classic Neg.",18:"Eterna Bleach Bypass",19:"Nostalgic Neg.",20:"Reala Ace"])
+            text(.filmSimulation, "filmSimulation", Dictionary(uniqueKeysWithValues:
+                RecipeParameter.filmSimulations.map { ($0.code, $0.name) }))
             text(.dynamicRange, "dynamicRange", [100:"DR100",200:"DR200",400:"DR400",65535:"Auto"])
             text(.dynamicRangePriority, "dynamicRangePriority", [0:"Off",1:"Weak",2:"Strong",0x8000:"Auto"])
             text(.whiteBalance, "whiteBalance", [2:"Auto",4:"Daylight",6:"Incandescent",8:"Underwater",0x8001:"Fluorescent 1",0x8002:"Fluorescent 2",0x8003:"Fluorescent 3",0x8006:"Shade",0x8007:"Color temperature",0x8008:"Custom 1",0x8009:"Custom 2",0x800A:"Custom 3",0x8020:"Auto White Priority",0x8021:"Auto Ambience Priority"])
