@@ -135,7 +135,7 @@ private final class LibraryWindow {
         if choices.isEmpty {
             field = gtk_entry_new()!
         } else {
-            field = recipe_dropdown()!
+            field = recipe_dropdown(choices.count > 30 ? 1 : 0)!
             for choice in choices { recipe_dropdown_add(field, choice) }
         }
         let caption = label(title)
