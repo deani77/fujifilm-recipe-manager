@@ -185,10 +185,7 @@ private final class LibraryWindow {
 
     private func refresh(selectedID: UUID? = nil) {
         recipe_clear_rows(list)
-        visibleRecipes = document.recipes
-            .filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)
-                || $0[text: "author"].localizedCaseInsensitiveContains(query) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        visibleRecipes = document.recipes(matching: query)
         for recipe in visibleRecipes {
             let row = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4)!
             inset(row, by: 8)
