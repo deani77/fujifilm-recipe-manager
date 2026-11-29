@@ -74,10 +74,6 @@ static inline void recipe_append_row(GtkWidget *list, GtkWidget *row) {
     gtk_list_box_append(GTK_LIST_BOX(list), row);
 }
 
-static inline void recipe_select_first(GtkWidget *list) {
-    gtk_list_box_select_row(GTK_LIST_BOX(list), gtk_list_box_get_row_at_index(GTK_LIST_BOX(list), 0));
-}
-
 static inline void recipe_clear(GtkWidget *box) {
     GtkWidget *child;
     while ((child = gtk_widget_get_first_child(box)) != NULL)
@@ -109,4 +105,36 @@ static inline GtkWidget *recipe_search(void) {
 
 static inline void recipe_present(GtkWidget *window) {
     gtk_window_present(GTK_WINDOW(window));
+}
+
+typedef gboolean (*RecipeCloseRequested)(GtkWindow *, gpointer);
+
+static inline GtkWidget *recipe_editor(GtkWidget *parent, GtkWidget *content,
+                                      RecipeCloseRequested on_close, gpointer context) {
+    GtkWidget *editor = gtk_window_new();
+    GtkWindow *window = GTK_WINDOW(editor);
+    gtk_window_set_title(window, "New recipe");
+    gtk_window_set_default_size(window, 580, 630);
+    gtk_window_set_transient_for(window, GTK_WINDOW(parent));
+    gtk_window_set_modal(window, TRUE);
+    gtk_window_set_destroy_with_parent(window, TRUE);
+    gtk_window_set_child(window, content);
+    g_signal_connect(window, "close-request", G_CALLBACK(on_close), context);
+    return editor;
+}
+
+static inline void recipe_close(GtkWidget *window) {
+    gtk_window_close(GTK_WINDOW(window));
+}
+
+static inline const char *recipe_entry_text(GtkWidget *entry) {
+    return gtk_editable_get_text(GTK_EDITABLE(entry));
+}
+
+static inline void recipe_select_row(GtkWidget *list, int index) {
+    gtk_list_box_select_row(GTK_LIST_BOX(list), gtk_list_box_get_row_at_index(GTK_LIST_BOX(list), index));
+}
+
+static inline void recipe_label_entry(GtkWidget *label, GtkWidget *entry) {
+    gtk_label_set_mnemonic_widget(GTK_LABEL(label), entry);
 }
