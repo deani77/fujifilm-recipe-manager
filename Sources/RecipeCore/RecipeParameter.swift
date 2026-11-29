@@ -28,6 +28,41 @@ public struct RecipeParameter: Identifiable {
         }
         return .number(value)
     }
+
+    // X-M5 still-photo menu order. Keep the existing JSON names for camera imports.
+    static let filmSimulations: [(code: UInt16, name: String)] = [
+        (1, "Provia"), (2, "Velvia"), (3, "Astia"), (11, "Classic Chrome"),
+        (20, "Reala Ace"), (4, "Pro Neg. Hi"), (5, "Pro Neg. Std"),
+        (17, "Classic Neg."), (19, "Nostalgic Neg."), (16, "Eterna"),
+        (18, "Eterna Bleach Bypass"),
+        (12, "Acros"), (13, "Acros + Ye"), (14, "Acros + R"), (15, "Acros + G"),
+        (6, "Monochrome"), (7, "Monochrome + Ye"), (8, "Monochrome + R"),
+        (9, "Monochrome + G"), (10, "Sepia")
+    ]
+
+    public var choices: [String] {
+        switch id {
+        case "filmSimulation": return Self.filmSimulations.map(\.name)
+        case "grainStrength", "colorChrome", "colorChromeBlue": return ["Strong", "Weak", "Off"]
+        case "grainSize": return ["Large", "Small"]
+        case "whiteBalance":
+            return ["Auto White Priority", "Auto", "Auto Ambience Priority", "Custom 1", "Custom 2",
+                    "Custom 3", "Color temperature", "Daylight", "Shade", "Fluorescent 1",
+                    "Fluorescent 2", "Fluorescent 3", "Incandescent", "Underwater"]
+        case "dynamicRange": return ["Auto", "DR100", "DR200", "DR400"]
+        case "dynamicRangePriority": return ["Auto", "Strong", "Weak", "Off"]
+        default:
+            guard let bounds, let step, step > 0 else { return [] }
+            var choices: [String] = []
+            var value = bounds.lowerBound
+            while value <= bounds.upperBound {
+                choices.append(NSDecimalNumber(decimal: value).stringValue)
+                value += step
+            }
+            return choices
+        }
+    }
+
     // X-M5 still-photo Image Quality Setting menu order for supported recipe fields.
     // https://fujifilm-dsc.com/en/manual/x-m5/menu_shooting/image_quality_setting/
     public static let all: [RecipeParameter] = [

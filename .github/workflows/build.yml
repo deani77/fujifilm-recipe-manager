@@ -20,3 +20,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and test the shared recipe core
         run: swift test
+      - name: Install GTK 4 development headers
+        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev
+      - name: Build the Ubuntu desktop preview
+        run: |
+          swift build --package-path Linux -c release --static-swift-stdlib
+          bin_dir=$(swift build --package-path Linux -c release --show-bin-path)
+          tar -C "$bin_dir" -czf recipe-manager-linux-x86_64.tar.gz RecipeManagerLinux
+      - name: Publish the Ubuntu desktop preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: recipe-manager-linux-x86_64
+          path: recipe-manager-linux-x86_64.tar.gz
+          if-no-files-found: error

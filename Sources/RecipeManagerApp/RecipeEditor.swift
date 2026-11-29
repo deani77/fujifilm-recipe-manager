@@ -24,7 +24,7 @@ struct RecipeEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Edit recipe").font(.title2).bold()
-            Text("Library values only · blank means unspecified · saving does not change the camera")
+            Text("Library values only · saving does not change the camera")
                 .font(.caption).foregroundStyle(.secondary)
             Form {
                 Section("Details") {
@@ -35,7 +35,7 @@ struct RecipeEditor: View {
                 }
                 Section("Rendering settings") {
                     ForEach(RecipeParameter.all) { spec in
-                        TextField(spec.label, text: Binding(get: { values[spec.id] ?? "" }, set: { values[spec.id] = $0 }))
+                        settingField(spec)
                             .help(spec.hint)
                             .disabled(original.parameters[spec.id].map { !$0.isEditableScalar } ?? false)
                     }
@@ -50,6 +50,27 @@ struct RecipeEditor: View {
             }
         }.padding(20).frame(width: 660, height: 700)
     }
+    @ViewBuilder
+    private func settingField(_ spec: RecipeParameter) -> some View {
+        let choices = spec.choices
+        let value = Binding(get: { values[spec.id] ?? "" }, set: { values[spec.id] = $0 })
+        if choices.isEmpty {
+            TextField(spec.label, text: value)
+        } else {
+            Picker(spec.label, selection: value) {
+                Text("Not specified").tag("")
+                if let previous = original.parameters[spec.id]?.displayText,
+                   !previous.isEmpty, !choices.contains(previous) {
+                    Text(previous).tag(previous)
+                }
+                ForEach(choices, id: \.self) { choice in
+                    Text(choice).tag(choice)
+                }
+            }
+            .pickerStyle(.menu)
+        }
+    }
+
     private func save() {
         do {
             guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw LibraryError.invalid("name is required") }
