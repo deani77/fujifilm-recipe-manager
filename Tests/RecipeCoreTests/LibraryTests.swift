@@ -11,6 +11,19 @@ final class LibraryTests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
         return dir.appendingPathComponent("library.json")
     }
+    func testBrowsingSearchesByNameOrAuthorAndSortsWithoutChangingSavedOrder() {
+        var overcast = Recipe(name: "Overcast Streets")
+        overcast[text: "author"] = "Maya"
+        var document = RecipeDocument()
+        document.recipes = [overcast, Recipe(name: "Morning Walk"), Recipe(name: "Blue Hour")]
+
+        XCTAssertEqual(document.recipes(matching: "").map(\.name), ["Blue Hour", "Morning Walk", "Overcast Streets"])
+        XCTAssertEqual(document.recipes(matching: "WALK").map(\.name), ["Morning Walk"])
+        XCTAssertEqual(document.recipes(matching: "maya").map(\.name), ["Overcast Streets"])
+        XCTAssertTrue(document.recipes(matching: "no match").isEmpty)
+        XCTAssertEqual(document.recipes.map(\.name), ["Overcast Streets", "Morning Walk", "Blue Hour"])
+    }
+
     func testEditingPreservesUnknownFieldsAndDecimalValues() throws {
         var doc = try RecipeDocument(data: fixture("future-fields-v1"))
         let original = doc
