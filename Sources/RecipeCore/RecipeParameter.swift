@@ -28,24 +28,26 @@ public struct RecipeParameter: Identifiable {
         }
         return .number(value)
     }
+    // X-M5 still-photo Image Quality Setting menu order for supported recipe fields.
+    // https://fujifilm-dsc.com/en/manual/x-m5/menu_shooting/image_quality_setting/
     public static let all: [RecipeParameter] = [
         .init("filmSimulation", "Film simulation", "e.g. Classic Chrome"),
-        .init("dynamicRange", "Dynamic range", "e.g. DR100, DR200, DR400 or Auto"),
-        .init("dynamicRangePriority", "D range priority", "e.g. Off, Weak, Strong or Auto"),
+        .init("grainStrength", "Grain strength", "e.g. Off, Weak or Strong"),
+        .init("grainSize", "Grain size", "e.g. Small or Large"),
+        .init("colorChrome", "Color Chrome", "e.g. Off, Weak or Strong"),
+        .init("colorChromeBlue", "Color Chrome FX Blue", "e.g. Off, Weak or Strong"),
         .init("whiteBalance", "White balance", "e.g. Auto, Daylight or Color temperature"),
         .init("colorTemperature", "Color temperature (K)", "2500–10000, steps of 10", bounds: 2500...10000, step: 10),
         .init("wbShiftRed", "WB shift red", "−9 to +9, whole steps", bounds: -9...9, step: 1),
         .init("wbShiftBlue", "WB shift blue", "−9 to +9, whole steps", bounds: -9...9, step: 1),
+        .init("dynamicRange", "Dynamic range", "e.g. DR100, DR200, DR400 or Auto"),
+        .init("dynamicRangePriority", "D range priority", "e.g. Off, Weak, Strong or Auto"),
         .init("highlight", "Highlight tone", "−2 to +4, half steps", bounds: -2...4, step: Decimal(string: "0.5")!),
         .init("shadow", "Shadow tone", "−2 to +4, half steps", bounds: -2...4, step: Decimal(string: "0.5")!),
         .init("color", "Color", "−4 to +4, whole steps", bounds: -4...4, step: 1),
         .init("sharpness", "Sharpness", "−4 to +4, whole steps", bounds: -4...4, step: 1),
         .init("highISONoiseReduction", "High ISO noise reduction", "−4 to +4, whole steps", bounds: -4...4, step: 1),
         .init("clarity", "Clarity", "−5 to +5, whole steps", bounds: -5...5, step: 1),
-        .init("grainStrength", "Grain strength", "e.g. Off, Weak or Strong"),
-        .init("grainSize", "Grain size", "e.g. Small or Large"),
-        .init("colorChrome", "Color Chrome", "e.g. Off, Weak or Strong"),
-        .init("colorChromeBlue", "Color Chrome FX Blue", "e.g. Off, Weak or Strong"),
         .init("exposureNotes", "Exposure guidance", "e.g. +1/3 to +2/3 EV")
     ]
 }
