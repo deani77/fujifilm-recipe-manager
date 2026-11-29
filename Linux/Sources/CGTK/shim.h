@@ -138,3 +138,18 @@ static inline void recipe_select_row(GtkWidget *list, int index) {
 static inline void recipe_label_entry(GtkWidget *label, GtkWidget *entry) {
     gtk_label_set_mnemonic_widget(GTK_LABEL(label), entry);
 }
+
+static inline GtkWidget *recipe_dropdown(void) {
+    GtkStringList *choices = gtk_string_list_new(NULL);
+    gtk_string_list_append(choices, "Not specified");
+    return gtk_drop_down_new(G_LIST_MODEL(choices), NULL);
+}
+
+static inline void recipe_dropdown_add(GtkWidget *dropdown, const char *choice) {
+    GListModel *model = gtk_drop_down_get_model(GTK_DROP_DOWN(dropdown));
+    gtk_string_list_append(GTK_STRING_LIST(model), choice);
+}
+
+static inline guint recipe_dropdown_index(GtkWidget *dropdown) {
+    return gtk_drop_down_get_selected(GTK_DROP_DOWN(dropdown));
+}
