@@ -19,7 +19,7 @@ struct LibraryView: View {
     @State private var showInspector = false
     private var selected: Recipe? { model.document.recipes.first { $0.id == model.selectedID } }
     private var filtered: [Recipe] {
-        model.document.recipes.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) || $0[text: "author"].localizedCaseInsensitiveContains(search) }
+        model.document.recipes(matching: search)
     }
     var body: some View {
         NavigationSplitView {
