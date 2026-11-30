@@ -11,5 +11,5 @@
 <key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSCameraUsageDescription</key><string>Read camera model and firmware only when you start inspection.</string>
+<key>NSCameraUsageDescription</key><string>Read camera identity and transfer recipes only when you explicitly start a camera action.</string>
 </dict></plist>

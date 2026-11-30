@@ -19,13 +19,13 @@ final class RecipeManagerAppDelegate: NSObject, NSApplicationDelegate {
     private var showingQuitWarning = false
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard library.isDownloading else { return .terminateNow }
+        guard library.isDownloading || library.isUploading else { return .terminateNow }
         if !showingQuitWarning {
             showingQuitWarning = true
             DispatchQueue.main.async { [self] in
                 let alert = NSAlert()
-                alert.messageText = "Camera download in progress"
-                alert.informativeText = "The app is staying open so it can finish the download and verify the original camera slot. You can quit when the download finishes or reports an error."
+                alert.messageText = "Camera transfer in progress"
+                alert.informativeText = "The app is staying open so it can finish the transfer and verify the original camera slot. You can quit when the transfer finishes or reports an error."
                 alert.addButton(withTitle: "OK")
                 alert.runModal()
                 showingQuitWarning = false
@@ -42,6 +42,7 @@ struct LibraryView: View {
     @State private var deleting: Recipe?
     @State private var showInspector = false
     @State private var confirmDownload = false
+    @State private var uploading: Recipe?
     private var selected: Recipe? { model.document.recipes.first { $0.id == model.selectedID } }
     private var filtered: [Recipe] {
         model.document.recipes(matching: search)
@@ -84,9 +85,10 @@ struct LibraryView: View {
                             Button("Edit", systemImage: "pencil") { editing = selected }
                             Button("Duplicate", systemImage: "plus.square.on.square") { _ = model.save(selected.duplicated()) }
                             Button("Export recipe", systemImage: "square.and.arrow.up") { model.exportDocument(recipe: selected) }
+                            Button("Upload to camera…", systemImage: "arrow.up.to.line") { uploading = selected }
                             Spacer()
                             Button("Delete", systemImage: "trash", role: .destructive) { deleting = selected }
-                        }.disabled(!model.canSave)
+                        }.disabled(!model.canSave || model.isDownloading || model.isUploading)
                         if !selected[text: "author"].isEmpty { LabeledContent("Author", value: selected[text: "author"]) }
                         if !selected[text: "source"].isEmpty { LabeledContent("Source", value: selected[text: "source"]) }
                         Divider()
@@ -101,7 +103,7 @@ struct LibraryView: View {
                             Text("Notes").font(.headline)
                             Text(selected[text: "notes"])
                         }
-                        Text("X-M5 · C1–C4 import tested on firmware 1.30. Sending recipes to the camera is unavailable.")
+                        Text("X-M5 · C1–C4 import tested on firmware 1.30. Upload is experimental and requires a destination preview and confirmation.")
                             .font(.callout).foregroundStyle(.secondary)
                         Text("Recipe exports are not camera settings backups.").font(.caption).foregroundStyle(.secondary)
                     }.padding(32).frame(maxWidth: 820, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
@@ -128,20 +130,21 @@ struct LibraryView: View {
             .accessibilityLabel("Library")
             .help("Import, export or reload your recipe library")
             Button("Download C1–C4", systemImage: "arrow.down.to.line") { confirmDownload = true }
-                .disabled(!model.canSave || model.isDownloading)
+                .disabled(!model.canSave || model.isDownloading || model.isUploading)
                 .confirmationDialog("Download C1–C4 from the camera?", isPresented: $confirmDownload, titleVisibility: .visible) {
                     Button("Download C1–C4") { model.downloadCameraRecipes() }
                 } message: {
                     Text("Connect one X-M5 in USB RAW CONV./BACKUP RESTORE mode and keep an untouched official settings backup. The app cycles through the edit slots and restores the original selection.")
                 }
             Button("Camera inspector", systemImage: "camera") { showInspector = true }
-                .disabled(model.isDownloading)
+                .disabled(model.isDownloading || model.isUploading)
         }
         .safeAreaInset(edge: .bottom) {
             if let notice = model.notice { Text(notice).font(.caption).foregroundStyle(.secondary).padding(8) }
         }
         .sheet(item: $editing) { recipe in RecipeEditor(recipe: recipe) { model.save($0) ? nil : model.message ?? "Unable to save the library." } }
         .sheet(isPresented: $showInspector) { InspectorView() }
+        .sheet(item: $uploading) { recipe in UploadRecipeView(recipe: recipe, library: model) }
         .alert("Library error", isPresented: Binding(get: { model.message != nil && editing == nil }, set: { if !$0 { model.message = nil } })) {
             Button("OK") { model.message = nil }
         } message: { Text(model.message ?? "") }

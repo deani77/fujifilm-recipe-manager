@@ -1,6 +1,6 @@
 import Foundation
 
-/// Protocol vocabulary; selector-only import commands live in CameraBankImport.swift.
+/// Protocol vocabulary; selector-only import and experimental upload have separate command types.
 /// Mapping provenance and limitations: docs/USB_PROTOCOL.md.
 public enum FujifilmBankProperty: UInt16, CaseIterable {
     case selector = 0xD18C, name = 0xD18D
@@ -14,7 +14,8 @@ public enum FujifilmBankProperty: UInt16, CaseIterable {
     case lensModulationOptimizer = 0xD1A3, colorSpace = 0xD1A4
 }
 
-/// X-M5 profile. Bank reading was tested locally; recipe writes remain unverified.
+/// X-M5 profile. Bounded shared-writer tests passed via a development utility;
+/// the sandboxed app upload path and unrestricted recipe access remain unverified.
 public enum XM5ProtocolReference {
     public static let usbVendorID: UInt16 = 0x04CB
     public static let observedUSBProductID: UInt16 = 0x030C

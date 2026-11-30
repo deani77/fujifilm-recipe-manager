@@ -36,3 +36,22 @@ The owner approved software development but deferred camera testing until an off
 ## Owner-led import — 27 November 2026
 
 The owner confirmed an untouched official backup and authorized trying camera-to-app recipe retrieval, including the explained selector changes. The manual utility read C1–C4 and restored the original selector with read-back verification. No recipe-setting or backup restoration test was authorized or performed. This supersedes the earlier deferred status for this bounded import only. See CAMERA_IMPORT_VALIDATION.md; sending recipes to the camera remains outside the implemented scope.
+
+## Upload development — 30 November 2026
+
+The owner authorized implementing the chosen-slot upload flow, then explicitly
+deferred hardware testing. Software now includes a separately gated experimental
+writer and simulated-camera tests. This is permission to develop and inspect idle
+UI, not to run a preview, overwrite any real slot, restore a backup, or claim tested
+write compatibility. The first hardware test must still satisfy the state-changing
+test gate above. See [CAMERA_UPLOAD.md](CAMERA_UPLOAD.md) for implementation limits.
+
+## Owner-authorized C4 writes — 30 November / 1 December 2026
+
+The owner later resumed testing, confirmed backup/recovery and an expendable JPEG
+still C4, approved the exact name-only change and then the full recipe diff. The
+shared writer passed name-only, replacement and owner-requested original-recipe
+restoration tests through a single-session utility. The app's separate-session
+discovery failure remains unresolved. See CAMERA_UPLOAD.md for observed readback,
+owner-reported persistence, restored catalog equality and evidence limits. These
+authorizations do not permit arbitrary future writes or official backup restores.

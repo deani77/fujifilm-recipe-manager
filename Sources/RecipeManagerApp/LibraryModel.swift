@@ -12,6 +12,7 @@ final class LibraryModel: ObservableObject {
     @Published var message: String?
     @Published var notice: String?
     @Published private(set) var isDownloading = false
+    @Published var isUploading = false
     private var cameraDownload: CameraDownload?
     let repository: LibraryRepository
     init() {
@@ -50,7 +51,7 @@ final class LibraryModel: ObservableObject {
         if commit(candidate) { selectedID = candidate.recipes.first?.id }
     }
     func downloadCameraRecipes() {
-        guard canSave, !isDownloading else { return }
+        guard canSave, !isDownloading, !isUploading else { return }
         isDownloading = true
         notice = "Downloading C1–C4…"
         let download = CameraDownload { [weak self] result in
