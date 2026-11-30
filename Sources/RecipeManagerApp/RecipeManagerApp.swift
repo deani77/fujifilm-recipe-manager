@@ -44,13 +44,7 @@ struct LibraryView: View {
     @State private var confirmDownload = false
     private var selected: Recipe? { model.document.recipes.first { $0.id == model.selectedID } }
     private var filtered: [Recipe] {
-        model.document.recipes
-            .filter { recipe in
-                search.isEmpty
-                    || recipe.name.localizedCaseInsensitiveContains(search)
-                    || recipe[text: "author"].localizedCaseInsensitiveContains(search)
-            }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        model.document.recipes(matching: search)
     }
     private func recipeSubtitle(_ recipe: Recipe) -> String {
         let simulation = recipe.parameters["filmSimulation"]?.displayText ?? "Simulation unspecified"

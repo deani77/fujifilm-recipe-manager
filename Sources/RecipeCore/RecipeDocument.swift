@@ -111,6 +111,17 @@ public struct RecipeDocument: Equatable {
         try validate()
     }
 
+    /// Recipes matching a name or author search, ordered by name for display.
+    public func recipes(matching query: String) -> [Recipe] {
+        recipes
+            .filter { recipe in
+                query.isEmpty
+                    || recipe.name.localizedCaseInsensitiveContains(query)
+                    || recipe[text: "author"].localizedCaseInsensitiveContains(query)
+            }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
     public func validate() throws {
         guard metadata["recipes"] == nil, metadata["schemaVersion"] == nil else {
             throw LibraryError.invalid("reserved metadata key")
