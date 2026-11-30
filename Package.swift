@@ -15,8 +15,9 @@ products += [
     .executable(name: "RecipeCameraImport", targets: ["RecipeCameraImport"])
 ]
 targets += [
-    .executableTarget(name: "RecipeManagerApp", dependencies: ["RecipeCore"]),
-    .executableTarget(name: "RecipeCameraImport", dependencies: ["RecipeCore"])
+    .target(name: "RecipeCameraTransport", dependencies: ["RecipeCore"]),
+    .executableTarget(name: "RecipeManagerApp", dependencies: ["RecipeCore", "RecipeCameraTransport"]),
+    .executableTarget(name: "RecipeCameraImport", dependencies: ["RecipeCore", "RecipeCameraTransport"])
 ]
 #endif
 

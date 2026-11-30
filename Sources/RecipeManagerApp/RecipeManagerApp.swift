@@ -1,13 +1,37 @@
+import AppKit
 import SwiftUI
 import RecipeCore
 
 @main
 struct RecipeManagerApp: App {
-    @StateObject private var library = LibraryModel()
+    @NSApplicationDelegateAdaptor(RecipeManagerAppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup("Fujifilm Recipe Manager") {
-            LibraryView(model: library)
+            LibraryView(model: appDelegate.library)
         }
+    }
+}
+
+@MainActor
+final class RecipeManagerAppDelegate: NSObject, NSApplicationDelegate {
+    lazy var library = LibraryModel()
+    private var showingQuitWarning = false
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard library.isDownloading else { return .terminateNow }
+        if !showingQuitWarning {
+            showingQuitWarning = true
+            DispatchQueue.main.async { [self] in
+                let alert = NSAlert()
+                alert.messageText = "Camera download in progress"
+                alert.informativeText = "The app is staying open so it can finish the download and verify the original camera slot. You can quit when the download finishes or reports an error."
+                alert.addButton(withTitle: "OK")
+                alert.runModal()
+                showingQuitWarning = false
+            }
+        }
+        return .terminateCancel
     }
 }
 
@@ -17,10 +41,17 @@ struct LibraryView: View {
     @State private var editing: Recipe?
     @State private var deleting: Recipe?
     @State private var showInspector = false
+    @State private var confirmDownload = false
     private var selected: Recipe? { model.document.recipes.first { $0.id == model.selectedID } }
     private var filtered: [Recipe] {
         model.document.recipes(matching: search)
     }
+    private func recipeSubtitle(_ recipe: Recipe) -> String {
+        let simulation = recipe.parameters["filmSimulation"]?.displayText ?? "Simulation unspecified"
+        guard case .number(let slot)? = recipe.fields["cameraImport"]?.object?["bank"] else { return simulation }
+        return "\(simulation) · C\(NSDecimalNumber(decimal: slot).stringValue)"
+    }
+
     var body: some View {
         NavigationSplitView {
             VStack(alignment: .leading, spacing: 0) {
@@ -28,7 +59,7 @@ struct LibraryView: View {
                     ForEach(filtered) { recipe in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(recipe.name).font(.headline)
-                            Text(recipe.parameters["filmSimulation"]?.displayText ?? "Simulation unspecified")
+                            Text(recipeSubtitle(recipe))
                                 .font(.caption).foregroundStyle(.secondary)
                         }.padding(.vertical, 4).tag(recipe.id)
                     }
@@ -96,7 +127,15 @@ struct LibraryView: View {
             }
             .accessibilityLabel("Library")
             .help("Import, export or reload your recipe library")
+            Button("Download C1–C4", systemImage: "arrow.down.to.line") { confirmDownload = true }
+                .disabled(!model.canSave || model.isDownloading)
+                .confirmationDialog("Download C1–C4 from the camera?", isPresented: $confirmDownload, titleVisibility: .visible) {
+                    Button("Download C1–C4") { model.downloadCameraRecipes() }
+                } message: {
+                    Text("Connect one X-M5 in USB RAW CONV./BACKUP RESTORE mode and keep an untouched official settings backup. The app cycles through the edit slots and restores the original selection.")
+                }
             Button("Camera inspector", systemImage: "camera") { showInspector = true }
+                .disabled(model.isDownloading)
         }
         .safeAreaInset(edge: .bottom) {
             if let notice = model.notice { Text(notice).font(.caption).foregroundStyle(.secondary).padding(8) }

@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 import RecipeCore
+import RecipeCameraTransport
 
 @MainActor
 final class LibraryModel: ObservableObject {
@@ -10,6 +11,8 @@ final class LibraryModel: ObservableObject {
     @Published var selectedID: UUID?
     @Published var message: String?
     @Published var notice: String?
+    @Published private(set) var isDownloading = false
+    private var cameraDownload: CameraDownload?
     let repository: LibraryRepository
     init() {
         let root: URL
@@ -46,6 +49,30 @@ final class LibraryModel: ObservableObject {
         candidate.recipes.removeAll { $0.id == id }
         if commit(candidate) { selectedID = candidate.recipes.first?.id }
     }
+    func downloadCameraRecipes() {
+        guard canSave, !isDownloading else { return }
+        isDownloading = true
+        notice = "Downloading C1–C4…"
+        let download = CameraDownload { [weak self] result in
+            guard let self else { return }
+            self.cameraDownload = nil
+            self.isDownloading = false
+            self.notice = nil
+            do {
+                let imported = try result.get()
+                let merged = try self.document.merging(imported)
+                if self.commit(merged) {
+                    self.selectedID = imported.recipes.first?.id ?? self.selectedID
+                    self.notice = "Downloaded \(imported.recipes.count) recipes"
+                }
+            } catch {
+                self.message = error.localizedDescription
+            }
+        }
+        cameraDownload = download
+        download.start()
+    }
+
     func importDocument() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]; panel.allowsMultipleSelection = false

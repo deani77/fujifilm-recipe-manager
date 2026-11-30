@@ -31,7 +31,9 @@ The **Library** menu imports or exports versioned Recipe Manager JSON. Import ad
 
 ## Import recipes from the X-M5
 
-A separate developer utility reads C1–C4 and creates JSON for the existing **Library → Import JSON…** action. Keep an untouched official settings backup, select **USB RAW CONV./BACKUP RESTORE** on the camera, and close other camera apps first. It accepts only X-M5 firmware 1.30 and an original selector within C1–C4.
+Choose **Download C1–C4** in the toolbar to add all four camera recipes to the offline library. Recipes display alphabetically by name. Keep an untouched official settings backup, select **USB RAW CONV./BACKUP RESTORE** on the camera, and close other camera apps first. Downloads require X-M5 firmware 1.30 and an original selector within C1–C4. The app saves the recipes after verifying that the original selector was restored.
+
+The developer utility uses the same camera reader and exports JSON for **Library → Import JSON…**.
 
 ```sh
 swift run RecipeCameraImport --backup-confirmed --output /absolute/path/X-M5-Recipes.json
