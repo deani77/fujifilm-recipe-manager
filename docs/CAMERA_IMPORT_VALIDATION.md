@@ -1,5 +1,33 @@
 # X-M5 camera import — 27 November 2026
 
+## Sandboxed macOS app validation — 30 November 2026
+
+The owner authorized incorporating the newer repository changes and merging the
+camera-download PR after successful hardware validation. The ad-hoc signed,
+sandboxed app was built from the camera-slot-transfer branch, including the
+current main branch's recipe dropdowns and X-M5 menu order. All 22 local tests
+passed, and the release bundle passed strict code-signature verification.
+
+Initial app attempts found no camera before opening a session. System logs
+showed ImageCaptureCore publishing the camera later than the original five-second
+discovery window. Discovery now allows 30 seconds; this does not extend command
+deadlines or open a session during discovery. A longer window alone did not
+resolve the existing discovery state. After the owner power-cycled and reconnected
+the camera, the sandboxed **Download C1–C4** action completed successfully.
+
+The app displayed **Downloaded 4 recipes**, and its persistent library contained
+four additional entries. Success is emitted only after the shared reader verifies
+original-selector restoration and the transport confirms session closure. All
+four downloaded recipes matched the earlier CLI download's display parameters and
+raw camera metadata, apart from the import timestamp. The temporary test entries
+were removed through the app; the persisted library then matched its pre-test
+backup exactly, retaining the owner's original four recipe IDs and values.
+
+Camera payloads and library backups remain private outside the repository.
+Only selector writes were available. Camera-side recipe upload, recovery after
+disconnect or timeout, and settings-backup restoration were not tested. Repeated
+downloads add separate library entries rather than replacing earlier imports.
+
 ## Owner authorization and hardware result
 
 The owner confirmed an untouched official settings backup and requested camera-to-app recipe import. They reconnected the camera in the requested USB mode. The backup itself was not opened, modified or restoration-tested.

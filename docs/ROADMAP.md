@@ -32,3 +32,10 @@ Review the Phase 1 PR and findings before starting Phase 2. No merge, Phase 2 im
 The owner approved Phase 2 on 23 November 2026, then confirmed no official backup is available and deferred camera testing. The offline library, synthetic tests, app packaging and identity-inspector implementation proceed under that approval. The camera-test portion remains deferred. Phase 1's original owner gate is historical; development approval does not authorize merging either PR. No settings-write or selector experiment is authorized.
 
 See PHASE2_VALIDATION.md for delivered scope and evidence. A later owner-led camera test requires the backup/safety prerequisites, with explicit approval for any mode changes or state-changing experiments.
+
+## Camera transfers in the macOS app
+
+- **Download C1–C4** reads all four slots using the existing camera reader. Add the recipes to the offline library only after the full read and original selector restoration succeed. Use the camera's saved names, fall back to the slot label for unnamed recipes, and retain the source slot. Show recipes alphabetically by name.
+- **Upload to camera…** starts from a selected library recipe. Offer C1, C2, C3 and C4 as explicit destinations. Read the chosen slot and show its current name alongside the incoming recipe name before asking for confirmation.
+- Write the library recipe's name as well as its supported settings. Validate the name and settings before changing any recipe fields. Ask the user to edit an unsupported name before uploading. Leave unspecified fields unchanged.
+- Read the chosen slot back and verify the written name and values before reporting success. Report any partial write or unconfirmed selector restoration. Verify the initial upload on the supported X-M5 firmware with owner authorization before releasing it.
