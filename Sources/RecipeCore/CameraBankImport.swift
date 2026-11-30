@@ -11,7 +11,7 @@ public enum CameraImportError: LocalizedError {
     }
 }
 
-/// The only data-out operation is selecting a bank. No recipe-setting writer exists.
+/// The import path permits only selector writes. Upload uses a separate command type.
 public enum BankImportCommand: Equatable {
     case identity
     case read(FujifilmBankProperty)
@@ -39,6 +39,12 @@ public enum BankImportCommand: Equatable {
         [UInt8(n & 255), UInt8((n >> 8) & 255), UInt8((n >> 16) & 255), UInt8(n >> 24)]
     }
     public func payload(data: Data, response: Data, transaction: UInt32) throws -> Data {
+        try CameraPTPReply.payload(data: data, response: response, transaction: transaction, operation: operation)
+    }
+}
+
+enum CameraPTPReply {
+    static func payload(data: Data, response: Data, transaction: UInt32, operation: UInt16) throws -> Data {
         let r = Array(response)
         func u16(_ b: [UInt8], _ i: Int) -> UInt16 { UInt16(b[i]) | UInt16(b[i+1]) << 8 }
         func u32(_ b: [UInt8], _ i: Int) -> UInt32 { UInt32(u16(b, i)) | UInt32(u16(b, i+2)) << 16 }
@@ -59,7 +65,7 @@ public enum BankImportCommand: Equatable {
     }
 }
 
-public struct CameraBankSnapshot {
+public struct CameraBankSnapshot: Equatable {
     public let bank: UInt16
     public let values: [FujifilmBankProperty: Data]
     public let unsupported: [UInt16]

@@ -1,6 +1,7 @@
 import Foundation
 
-/// Library display units only. These are never converted to camera wire values.
+/// Library display units. The experimental upload planner validates and translates
+/// an explicit subset; arbitrary library fields must never be replayed as wire values.
 public struct RecipeParameter: Identifiable {
     public let id: String
     public let label: String

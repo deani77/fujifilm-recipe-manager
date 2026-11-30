@@ -2,7 +2,7 @@
 
 An offline-first macOS recipe notebook built with Swift and SwiftUI, initially targeting the Fujifilm X-M5. Create, edit, search, duplicate, import and export recipes on your Mac. No account or internet connection is required.
 
-**Offline library, identity inspector, and experimental X-M5 camera-to-JSON import. C1–C4 import was tested on firmware 1.30. Sending recipes to the camera remains unimplemented.** Import changes only the edit-bank selector and restores its original value; it does not write recipe settings.
+**Offline library, identity inspector, tested C1–C4 download on X-M5 firmware 1.30, and an experimental upload workflow. Upload has synthetic test coverage but has not been tested writing recipes on hardware.** Download changes only the edit-bank selector and restores its original value; it does not write recipe settings.
 
 ## Build and run
 
@@ -25,7 +25,7 @@ The script signs in a temporary folder and outputs a ZIP, avoiding cloud-sync me
 
 ## Library
 
-Use **New recipe**, enter the recipe and attribution, then **Save recipe**. Blank settings remain unspecified; numbers use display units rather than PTP values. No recipe is assigned to or uploaded to a camera bank. Unsupported/imported fields are retained. Use your camera menus for manual entry.
+Use **New recipe**, enter the recipe and attribution, then **Save recipe**. Blank settings remain unspecified; numbers use display units rather than PTP values. Saving edits the local library. Uploading to a chosen camera slot is a separate preview and confirmation. Unsupported/imported fields are retained locally.
 
 The **Library** menu imports or exports versioned Recipe Manager JSON. Import adds all entries or fails without changes if IDs or library metadata conflict. Exports are local recipe documents, **not camera settings backups**. See [document format and storage](docs/LIBRARY_FORMAT.md) for details, migration and file recovery.
 
@@ -42,6 +42,26 @@ swift run RecipeCameraImport --backup-confirmed --output /absolute/path/X-M5-Rec
 Use a new output path. The utility changes the edit selector, verifies each selection, reads each bank, then restores and verifies the original selector before exporting. On a timeout or disconnect it invalidates the transport and reports unconfirmed restoration if it cannot verify recovery; it does not blindly retry. It never writes names or recipe settings. It does not merge into the live library automatically.
 
 The export retains raw properties, missing-field information and provisional display mappings. Compare the imported values with the camera menus. It does not include custom WB calibration, every WB mode's shifts, still/movie assignment, or the entire camera configuration; it is **not a settings backup**. See [hardware validation and limits](docs/CAMERA_IMPORT_VALIDATION.md).
+
+## Experimental upload to a chosen slot
+
+Select a library recipe and choose **Upload to camera…**, then choose C1, C2, C3 or C4.
+Confirm you have an untouched official backup for that camera and know the recovery
+procedure, and that the destination is a JPEG still-photo slot that may be overwritten.
+**Read destination preview** reads all four banks and restores the edit selector;
+it does not write recipe settings. Review the destination's existing name, incoming
+name and changed settings before confirming **Overwrite Cn**. A fresh session checks
+the same camera and unchanged baseline, saves a private local snapshot, writes only
+the planned name/settings, reads them back, compares all four catalogued banks and
+restores the selector. Success also requires confirmed session closure.
+
+This is experimental development code. The owner deferred hardware-write testing;
+do not treat the synthetic tests as camera compatibility. Writes are not atomic and
+are not automatically rolled back. A failed or timed-out write can leave the slot
+partially changed. Do not blindly retry. Names are limited to 1–25 printable ASCII
+characters, unknown parameters are rejected, and state conflicts are refused rather
+than silently disabling settings. Custom white-balance calibration and unexposed
+camera settings are not uploaded. See [upload scope and validation](docs/CAMERA_UPLOAD.md).
 
 ## Camera inspector
 

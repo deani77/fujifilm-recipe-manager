@@ -1,6 +1,6 @@
 import Foundation
 
-/// Protocol vocabulary; selector-only import commands live in CameraBankImport.swift.
+/// Protocol vocabulary; selector-only import and experimental upload have separate command types.
 /// Mapping provenance and limitations: docs/USB_PROTOCOL.md.
 public enum FujifilmBankProperty: UInt16, CaseIterable {
     case selector = 0xD18C, name = 0xD18D
