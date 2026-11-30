@@ -100,6 +100,14 @@ private final class LibraryWindow {
         for parameter in RecipeParameter.all {
             addEditorField(parameter.id, parameter.label, hint: parameter.hint, choices: parameter.choices, to: form)
         }
+        for key in ["grainStrength", "whiteBalance", "dynamicRangePriority"] {
+            if let field = editorFields[key] {
+                recipe_on_choice_changed(field.widget, { _, _, context in
+                    owner(context).refreshEditorDependencies()
+                }, context)
+            }
+        }
+        refreshEditorDependencies()
         recipe_add(content, recipe_scroll(form))
 
         let error = label("")
@@ -148,6 +156,19 @@ private final class LibraryWindow {
 
     private func closeEditor() {
         if let editor { recipe_close(editor) }
+    }
+
+    private func refreshEditorDependencies() {
+        var values: [String: String] = [:]
+        for (key, field) in editorFields where !field.choices.isEmpty {
+            let index = Int(recipe_dropdown_index(field.widget)) - 1
+            if field.choices.indices.contains(index) { values[key] = field.choices[index] }
+        }
+        for parameter in RecipeParameter.all {
+            if let field = editorFields[parameter.id] {
+                gtk_widget_set_sensitive(field.widget, RecipeParameter.isEnabled(parameter.id, values: values) ? 1 : 0)
+            }
+        }
     }
 
     private func saveRecipe() {

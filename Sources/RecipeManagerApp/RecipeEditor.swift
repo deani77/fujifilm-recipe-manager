@@ -37,7 +37,8 @@ struct RecipeEditor: View {
                     ForEach(RecipeParameter.all) { spec in
                         settingField(spec)
                             .help(spec.hint)
-                            .disabled(original.parameters[spec.id].map { !$0.isEditableScalar } ?? false)
+                            .disabled((original.parameters[spec.id].map { !$0.isEditableScalar } ?? false)
+                                || !RecipeParameter.isEnabled(spec.id, values: values))
                     }
                 }
             }.formStyle(.grouped)

@@ -55,12 +55,22 @@ public struct RecipeParameter: Identifiable {
         default:
             guard let bounds, let step, step > 0 else { return [] }
             var choices: [String] = []
-            var value = bounds.lowerBound
-            while value <= bounds.upperBound {
+            var value = bounds.upperBound
+            while value >= bounds.lowerBound {
                 choices.append(NSDecimalNumber(decimal: value).stringValue)
-                value += step
+                value -= step
             }
             return choices
+        }
+    }
+
+    /// Disabled settings retain their stored values when their prerequisite is inactive.
+    public static func isEnabled(_ id: String, values: [String: String]) -> Bool {
+        switch id {
+        case "grainSize": return values["grainStrength"] != "Off"
+        case "colorTemperature": return values["whiteBalance"] == "Color temperature"
+        case "dynamicRange", "highlight", "shadow": return values["dynamicRangePriority"] == "Off"
+        default: return true
         }
     }
 
