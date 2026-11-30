@@ -54,10 +54,10 @@ public struct RecipeParameter: Identifiable {
         default:
             guard let bounds, let step, step > 0 else { return [] }
             var choices: [String] = []
-            var value = bounds.lowerBound
-            while value <= bounds.upperBound {
+            var value = bounds.upperBound
+            while value >= bounds.lowerBound {
                 choices.append(NSDecimalNumber(decimal: value).stringValue)
-                value += step
+                value -= step
             }
             return choices
         }
