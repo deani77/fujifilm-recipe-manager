@@ -142,3 +142,27 @@ The full sandboxed two-session app upload/overwrite flow is not validated; its
 rediscovery failure must be fixed and retested separately. Do not describe the
 single-session utility result as an end-to-end app upload success. The UI remains
 experimental and native transport error paths still need hardware regression tests.
+
+## Rediscovery investigation and fix — 1 December 2026
+
+A diagnostic reproduced the lifecycle failure without property writes: the first
+ICDeviceBrowser delivered a Fujifilm camera callback and GetDeviceInfo succeeded;
+after stopping that browser, a second browser received no camera callback during
+its 30-second window. USB disconnection was ruled out for that reproduced pair.
+An earlier diagnostic run had no USB camera connected and is not evidence of the
+software failure. The exact internal ImageCaptureCore cause is not established.
+
+The upload coordinator now owns one discovery browser across preview and confirmed
+upload. Each operation still opens and closes its own exclusive camera session,
+performs fresh GetDeviceInfo, matches the previewed device UUID, and revalidates
+all four bank baselines before any recipe write. Discovery tracks device removal
+and requires exactly one cached Fujifilm camera; it does not open sessions or write
+settings automatically. Browser cleanup happens when the coordinator is released.
+
+The fixed native diagnostic completed both consecutive identity-only sessions and
+confirmed session closure. No selector or recipe property was written during this
+investigation. All 36 existing XCTest cases passed. This verifies the previously
+failing connection boundary through the native adapter; a complete sandboxed GUI
+overwrite using the updated binary and disconnect/error regression tests remain
+unverified. Earlier single-session recipe upload/restoration evidence remains as
+recorded above. The app remains experimental.

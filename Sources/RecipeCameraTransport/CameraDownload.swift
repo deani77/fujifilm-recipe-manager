@@ -7,23 +7,72 @@ private struct WireReply { let data: Data; let response: Data }
 @MainActor
 private enum CameraSessionAccess { static var occupied = false }
 
+/// Keep discovery alive across a preview/confirmation pair. Stopping and immediately
+/// restarting separate ImageCaptureCore browsers can omit the already-connected camera.
 @MainActor
-final class CameraSession<Output>: NSObject, ICDeviceBrowserDelegate, ICDeviceDelegate {
+final class CameraDiscovery: NSObject, ICDeviceBrowserDelegate {
     private let browser = ICDeviceBrowser()
+    private var cameras: [ICCameraDevice] = []
+    private var pending: ((Result<ICCameraDevice, Error>) -> Void)?
+    private var deadline: DispatchWorkItem?
+    deinit { browser.stop(); browser.delegate = nil }
+
+    func find(_ completion: @escaping (Result<ICCameraDevice, Error>) -> Void) {
+        guard pending == nil else { completion(.failure(CameraImportError.invalid("Camera discovery is already pending"))); return }
+        pending = completion
+        if browser.isBrowsing { resolve(); return }
+        browser.delegate = self
+        browser.browsedDeviceTypeMask = ICDeviceTypeMask(rawValue: ICDeviceTypeMask.camera.rawValue | ICDeviceLocationTypeMask.local.rawValue)!
+        browser.start()
+        let timer = DispatchWorkItem { [self] in resolve() }
+        deadline = timer
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: timer)
+    }
+    private func resolve() {
+        guard let callback = pending else { return }
+        pending = nil; deadline?.cancel(); deadline = nil
+        guard cameras.count == 1 else {
+            callback(.failure(CameraImportError.invalid("Expected one Fujifilm USB camera; found \(cameras.count). No session opened. Refresh the preview after reconnecting.")))
+            return
+        }
+        callback(.success(cameras[0]))
+    }
+    func stop() {
+        deadline?.cancel(); deadline = nil; pending = nil
+        browser.stop(); browser.delegate = nil; cameras = []
+    }
+    nonisolated func deviceBrowser(_ browser: ICDeviceBrowser, didAdd device: ICDevice, moreComing: Bool) {
+        DispatchQueue.main.async { [self] in
+            guard self.browser === browser, let camera = device as? ICCameraDevice, camera.usbVendorID == 0x04CB else { return }
+            if !cameras.contains(where: { $0 === camera }) { cameras.append(camera) }
+        }
+    }
+    nonisolated func deviceBrowser(_ browser: ICDeviceBrowser, didRemove device: ICDevice, moreGoing: Bool) {
+        DispatchQueue.main.async { [self] in
+            guard self.browser === browser else { return }
+            cameras.removeAll { $0 === device }
+        }
+    }
+}
+
+@MainActor
+final class CameraSession<Output>: NSObject, ICDeviceDelegate {
+    private let discovery: CameraDiscovery
+    private let ownsDiscovery: Bool
     private let completion: @MainActor (Result<Output, Error>) -> Void
     private let operation: @MainActor (CameraIdentity, String, @escaping (CameraTransferCommand) async throws -> Data) async throws -> Output
-    private var cameras: [ICCameraDevice] = []
     private var camera: ICCameraDevice?
     private var pending: ((Result<WireReply, Error>) -> Void)?
     private var deadline: DispatchWorkItem?
     private var generation = UUID()
     private var transaction: UInt32 = 0
     private var usable = true
-    private var started = false
     private var closing = false
     private var finished = false
     private var ownsAccess = false
-    init(operation: @escaping @MainActor (CameraIdentity, String, @escaping (CameraTransferCommand) async throws -> Data) async throws -> Output, completion: @escaping @MainActor (Result<Output, Error>) -> Void) {
+    init(discovery: CameraDiscovery? = nil, operation: @escaping @MainActor (CameraIdentity, String, @escaping (CameraTransferCommand) async throws -> Data) async throws -> Output, completion: @escaping @MainActor (Result<Output, Error>) -> Void) {
+        self.discovery = discovery ?? CameraDiscovery()
+        self.ownsDiscovery = discovery == nil
         self.operation = operation
         self.completion = completion
         super.init()
@@ -33,19 +82,17 @@ final class CameraSession<Output>: NSObject, ICDeviceBrowserDelegate, ICDeviceDe
         guard !ownsAccess, !finished else { return }
         guard !CameraSessionAccess.occupied else { finish("Another camera transfer is in progress."); return }
         CameraSessionAccess.occupied = true; ownsAccess = true
-        browser.delegate = self
-        browser.browsedDeviceTypeMask = ICDeviceTypeMask(rawValue: ICDeviceTypeMask.camera.rawValue | ICDeviceLocationTypeMask.local.rawValue)!
-        browser.start()
-        // ImageCaptureCore can take more than 15 seconds to publish a connected
-        // USB camera on a cold start. Keep discovery alive before deciding that
-        // no camera (or more than one) is available; no session is open yet.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [self] in
-            guard !started, !finished else { return }
-            guard cameras.count == 1 else { finish("Expected one Fujifilm USB camera; found \(cameras.count). No session opened."); return }
-            started = true; camera = cameras[0]; camera?.delegate = self
-            Task { await run() }
+        discovery.find { [self] result in
+            guard !finished else { return }
+            switch result {
+            case .success(let device):
+                camera = device; device.delegate = self
+                Task { await run() }
+            case .failure(let error): finish(error.localizedDescription)
+            }
         }
     }
+
     private func perform(_ call: (@escaping (Result<WireReply, Error>) -> Void) -> Void) async throws -> WireReply {
         guard pending == nil else { throw CameraImportError.invalid("A camera request is already pending") }
         let id = UUID(); generation = id
@@ -130,22 +177,10 @@ final class CameraSession<Output>: NSObject, ICDeviceBrowserDelegate, ICDeviceDe
         guard !finished else { return }
         finished = true; usable = false; generation = UUID()
         deadline?.cancel(); deadline = nil
-        browser.stop(); browser.delegate = nil
+        if ownsDiscovery { discovery.stop() }
         camera?.delegate = nil; camera = nil
         if ownsAccess { CameraSessionAccess.occupied = false; ownsAccess = false }
         completion(result)
-    }
-    public nonisolated func deviceBrowser(_ browser: ICDeviceBrowser, didAdd device: ICDevice, moreComing: Bool) {
-        DispatchQueue.main.async { [self] in
-            guard !started, let camera = device as? ICCameraDevice, camera.usbVendorID == 0x04CB else { return }
-            if !cameras.contains(where: { $0 === camera }) { cameras.append(camera) }
-        }
-    }
-    public nonisolated func deviceBrowser(_ browser: ICDeviceBrowser, didRemove device: ICDevice, moreGoing: Bool) {
-        DispatchQueue.main.async { [self] in
-            cameras.removeAll { $0 === device }
-            if camera === device { handleRemoval(device) }
-        }
     }
     public nonisolated func device(_ device: ICDevice, didOpenSessionWithError error: Error?) {}
     public nonisolated func device(_ device: ICDevice, didCloseSessionWithError error: Error?) {
@@ -184,6 +219,7 @@ public struct PreparedCameraUpload {
 /// Each preview and confirmed upload owns and closes its own exclusive session.
 @MainActor
 public final class CameraUpload {
+    private let discovery = CameraDiscovery()
     private var previewSession: CameraSession<PreparedCameraUpload>?
     private var uploadSession: CameraSession<Bool>?
     public init() {}
@@ -196,7 +232,7 @@ public final class CameraUpload {
             try CameraUploadPlanner.validateRecipe(recipe)
             guard XM5ProtocolReference.customBanks.contains(target) else { throw CameraImportError.invalid("Choose C1–C4") }
         } catch { completion(.failure(error)); return }
-        let session = CameraSession<PreparedCameraUpload>(operation: { identity, cameraID, exchange in
+        let session = CameraSession<PreparedCameraUpload>(discovery: discovery, operation: { identity, cameraID, exchange in
             guard !cameraID.isEmpty else { throw CameraImportError.invalid("Camera identity is unavailable") }
             let banks = try await CameraBankReader.read(identity: identity) { try await exchange(.bank($0)) }
             return PreparedCameraUpload(preview: try CameraUploadPlanner.prepare(recipe: recipe, target: target, baseline: banks), cameraID: cameraID)
@@ -211,7 +247,7 @@ public final class CameraUpload {
     public func upload(_ prepared: PreparedCameraUpload, snapshotURL: URL,
                        completion: @escaping @MainActor (Result<Bool, Error>) -> Void) {
         guard previewSession == nil, uploadSession == nil else { return }
-        let session = CameraSession<Bool>(operation: { identity, cameraID, exchange in
+        let session = CameraSession<Bool>(discovery: discovery, operation: { identity, cameraID, exchange in
             guard cameraID == prepared.cameraID else { throw CameraImportError.invalid("The connected camera changed. Prepare a new preview.") }
             try await CameraBankWriter.upload(prepared.preview, identity: identity, saveBaseline: { banks in
                 let document = try CameraRecipeDocument.make(identity: identity, banks: banks)
