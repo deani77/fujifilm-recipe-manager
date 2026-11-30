@@ -2,7 +2,7 @@
 
 An offline-first macOS recipe notebook built with Swift and SwiftUI, initially targeting the Fujifilm X-M5. Create, edit, search, duplicate, import and export recipes on your Mac. No account or internet connection is required.
 
-**Offline library, identity inspector, tested C1–C4 download on X-M5 firmware 1.30, and an experimental upload workflow. Upload has synthetic test coverage but has not been tested writing recipes on hardware.** Download changes only the edit-bank selector and restores its original value; it does not write recipe settings.
+**Offline library, identity inspector, tested C1–C4 download on X-M5 firmware 1.30, and an experimental upload workflow. The shared writer passed bounded C4 hardware upload/restoration tests via a single-session development utility; the app’s separate-session discovery path remains unreliable.** Download changes only the edit-bank selector and restores its original value; it does not write recipe settings.
 
 ## Build and run
 
@@ -55,8 +55,9 @@ the same camera and unchanged baseline, saves a private local snapshot, writes o
 the planned name/settings, reads them back, compares all four catalogued banks and
 restores the selector. Success also requires confirmed session closure.
 
-This is experimental development code. The owner deferred hardware-write testing;
-do not treat the synthetic tests as camera compatibility. Writes are not atomic and
+This is experimental development code. C4 upload and restoration passed through a single-session development utility.
+The app’s separate-session rediscovery failure remains unresolved; this is not
+a validated end-to-end app upload flow. Writes are not atomic and
 are not automatically rolled back. A failed or timed-out write can leave the slot
 partially changed. Do not blindly retry. Names are limited to 1–25 printable ASCII
 characters, unknown parameters are rejected, and state conflicts are refused rather

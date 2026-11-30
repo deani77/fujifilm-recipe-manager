@@ -14,7 +14,8 @@ public enum FujifilmBankProperty: UInt16, CaseIterable {
     case lensModulationOptimizer = 0xD1A3, colorSpace = 0xD1A4
 }
 
-/// X-M5 profile. Bank reading was tested locally; recipe writes remain unverified.
+/// X-M5 profile. Bounded shared-writer tests passed via a development utility;
+/// the sandboxed app upload path and unrestricted recipe access remain unverified.
 public enum XM5ProtocolReference {
     public static let usbVendorID: UInt16 = 0x04CB
     public static let observedUSBProductID: UInt16 = 0x030C

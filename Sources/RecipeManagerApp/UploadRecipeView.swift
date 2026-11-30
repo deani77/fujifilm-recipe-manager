@@ -73,7 +73,7 @@ struct UploadRecipeView: View {
         VStack(alignment:.leading,spacing:16) {
             Text("Upload to camera").font(.title2).bold()
             Text(upload.recipe.name).font(.headline)
-            Text("Experimental · X-M5 firmware 1.30. Camera writes have not been hardware-validated in this app.")
+            Text("Experimental · X-M5 firmware 1.30. Shared writer tested via utility; app rediscovery remains experimental.")
                 .font(.caption).foregroundStyle(.secondary)
             Picker("Destination",selection:$upload.target) {
                 Text("Choose slot…").tag(UInt16(0))

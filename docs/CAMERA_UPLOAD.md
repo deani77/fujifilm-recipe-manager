@@ -2,11 +2,12 @@
 
 ## Scope and current evidence
 
-The owner requested development of a camera-upload mechanism on 30 November 2026
-and explicitly chose **Leave hardware testing for later**. No camera discovery,
-preview, session or recipe write is authorized by the software/UI validation work
-in this change. Hardware recipe-write compatibility remains unverified. The
-existing read path was previously tested on the owner's X-M5 firmware 1.30.
+The owner requested upload development on 30 November 2026, initially deferred
+hardware testing, and subsequently authorized a C4 test with an official backup
+and confirmed JPEG still-photo destination. The name-only test passed on
+30 November, and full recipe upload and restoration passed on 1 December 2026
+on the owner's X-M5 firmware 1.30. These tests validate the bounded shared writer,
+not an unrestricted camera-compatibility claim. See the hardware record below.
 
 The new macOS flow provides an explicit C1–C4 destination, backup/recovery and
 JPEG still-slot acknowledgements, a camera-derived before/after preview and a
@@ -79,7 +80,7 @@ packaged and its signature verified. An isolated sandboxed UI copy with a distin
 bundle identifier imported a synthetic recipe, displayed the upload sheet and C1–C4
 picker, and selected C4 without discovery. Backup/recovery and still-slot boxes stayed
 unchecked; preview and upload remained disabled. The preview app was closed afterward.
-No camera browser, session or command was started for this change. The UI showed no
+No camera browser, session or command was started during that isolated UI check. The UI showed no
 clipping in the inspected idle sheet. The before/after table, overwrite confirmation
 and busy states still need a controlled hardware or transport-injected UI test.
 
@@ -103,3 +104,41 @@ Changes include conservative field validation, rejected dependency conflicts,
 preview revalidation, private snapshots and fail-closed transaction orchestration.
 The reference is provided as-is; see its
 [license and warranty disclaimer](https://github.com/zgrimz/fujifilm-ptp-reference/blob/d78c79b7558169bace8cace483daf6975eb148aa/LICENSE).
+
+## Hardware record — 30 November / 1 December 2026
+
+1. The macOS app read C1–C4 and displayed the exact destination preview. The owner
+   approved C4 and confirmed the untouched official backup, recovery procedure and
+   JPEG still-photo assignment. The first approved operation changed only C4's name.
+2. The two-session utility verified that preview, then failed to discover a camera
+   in the subsequent upload session. It stopped before opening that session and
+   sent no recipe write. This is an unresolved app-path discovery limitation.
+3. A local single-session development utility reused the PR's native session
+   adapter, planner and `CameraBankWriter`. It required exactly the approved name
+   change, checked the full baseline before writing and saved a private snapshot.
+   Name readback, other catalogued bank values, selector restoration and session
+   closure passed. The owner confirmed the name survived a power cycle.
+4. On 1 December the owner reported manually restoring the original name. A fresh
+   four-bank snapshot and exact before/after review preceded explicit approval of
+   the full replacement recipe. The same single-session adapter/core path wrote
+   only the eleven changed catalogued properties of C4. Grain Off/Small read back
+   with its remembered size. C1–C3 were byte-identical in the catalog; the selector
+   was restored and session closure confirmed. The owner reported success after
+   being asked to check the menus and power-cycle persistence. That physical
+   check is owner-reported, not instrumented power detection.
+5. The owner then requested restoration of the original C4 recipe. Its library
+   settings matched the private original snapshot. The utility required the
+   replacement baseline to remain unchanged, saved another snapshot, restored C4,
+   verified immediate readback and saved a final four-bank snapshot. A separate
+   local comparison found every catalogued property of C1–C4 byte-identical to the
+   original pre-upload snapshot. The owner confirmed the original recipe settings
+   were back on the camera. No official settings-backup restore was performed.
+
+All real recipes, names, snapshots, captures and identifiers remain private outside
+Git. No automatic rollback or failure/disconnect experiment was performed on the
+camera. Catalog equality does not establish equality of dormant per-WB-mode shifts,
+WB calibration, still/movie assignment, ISO, file format, or unexposed configuration.
+The full sandboxed two-session app upload/overwrite flow is not validated; its
+rediscovery failure must be fixed and retested separately. Do not describe the
+single-session utility result as an end-to-end app upload success. The UI remains
+experimental and native transport error paths still need hardware regression tests.

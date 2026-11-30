@@ -45,3 +45,13 @@ writer and simulated-camera tests. This is permission to develop and inspect idl
 UI, not to run a preview, overwrite any real slot, restore a backup, or claim tested
 write compatibility. The first hardware test must still satisfy the state-changing
 test gate above. See [CAMERA_UPLOAD.md](CAMERA_UPLOAD.md) for implementation limits.
+
+## Owner-authorized C4 writes — 30 November / 1 December 2026
+
+The owner later resumed testing, confirmed backup/recovery and an expendable JPEG
+still C4, approved the exact name-only change and then the full recipe diff. The
+shared writer passed name-only, replacement and owner-requested original-recipe
+restoration tests through a single-session utility. The app's separate-session
+discovery failure remains unresolved. See CAMERA_UPLOAD.md for observed readback,
+owner-reported persistence, restored catalog equality and evidence limits. These
+authorizations do not permit arbitrary future writes or official backup restores.
