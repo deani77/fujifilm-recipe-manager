@@ -4,6 +4,11 @@ typedef void (*RecipeActivate)(GtkApplication *, gpointer);
 typedef void (*RecipeSearchChanged)(GtkSearchEntry *, gpointer);
 typedef void (*RecipeRowSelected)(GtkListBox *, GtkListBoxRow *, gpointer);
 typedef void (*RecipeButtonClicked)(GtkButton *, gpointer);
+typedef void (*RecipeChoiceChanged)(GObject *, GParamSpec *, gpointer);
+
+static inline void recipe_on_choice_changed(GtkWidget *dropdown, RecipeChoiceChanged callback, gpointer context) {
+    g_signal_connect(dropdown, "notify::selected", G_CALLBACK(callback), context);
+}
 
 static inline void recipe_on_activate(GtkApplication *app, RecipeActivate callback, gpointer context) {
     g_signal_connect(app, "activate", G_CALLBACK(callback), context);

@@ -63,6 +63,16 @@ public struct RecipeParameter: Identifiable {
         }
     }
 
+    /// Disabled settings retain their stored values when their prerequisite is inactive.
+    public static func isEnabled(_ id: String, values: [String: String]) -> Bool {
+        switch id {
+        case "grainSize": return values["grainStrength"] != "Off"
+        case "colorTemperature": return values["whiteBalance"] == "Color temperature"
+        case "dynamicRange", "highlight", "shadow": return values["dynamicRangePriority"] == "Off"
+        default: return true
+        }
+    }
+
     // X-M5 still-photo Image Quality Setting menu order for supported recipe fields.
     // https://fujifilm-dsc.com/en/manual/x-m5/menu_shooting/image_quality_setting/
     public static let all: [RecipeParameter] = [

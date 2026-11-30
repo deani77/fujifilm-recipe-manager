@@ -2,6 +2,26 @@ import XCTest
 @testable import RecipeCore
 
 final class LibraryTests: XCTestCase {
+    func testDependentAdjustmentsRequireTheirActiveModeAndRetainValues() {
+        var values = ["grainStrength":"Off", "grainSize":"Large", "whiteBalance":"Auto",
+                      "colorTemperature":"5300", "dynamicRangePriority":"Strong", "highlight":"-1.5"]
+        let original = values
+        for id in ["grainSize", "colorTemperature", "dynamicRange", "highlight", "shadow"] {
+            XCTAssertFalse(RecipeParameter.isEnabled(id, values: values))
+        }
+        XCTAssertEqual(values, original)
+        values["grainStrength"] = "Weak"
+        values["whiteBalance"] = "Color temperature"
+        values["dynamicRangePriority"] = "Off"
+        for id in ["grainSize", "colorTemperature", "dynamicRange", "highlight", "shadow"] {
+            XCTAssertTrue(RecipeParameter.isEnabled(id, values: values))
+        }
+        XCTAssertEqual(values["grainSize"], "Large")
+        XCTAssertEqual(values["highlight"], "-1.5")
+        XCTAssertFalse(RecipeParameter.isEnabled("colorTemperature", values: [:]))
+        XCTAssertFalse(RecipeParameter.isEnabled("highlight", values: [:]))
+        XCTAssertTrue(RecipeParameter.isEnabled("sharpness", values: original))
+    }
     private func fixture(_ name: String) throws -> Data {
         try Data(contentsOf: Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures")!)
     }
