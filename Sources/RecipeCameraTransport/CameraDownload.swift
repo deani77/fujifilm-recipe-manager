@@ -27,7 +27,10 @@ public final class CameraDownload: NSObject, ICDeviceBrowserDelegate, ICDeviceDe
         browser.delegate = self
         browser.browsedDeviceTypeMask = ICDeviceTypeMask(rawValue: ICDeviceTypeMask.camera.rawValue | ICDeviceLocationTypeMask.local.rawValue)!
         browser.start()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [self] in
+        // ImageCaptureCore can take more than 15 seconds to publish a connected
+        // USB camera on a cold start. Keep discovery alive before deciding that
+        // no camera (or more than one) is available; no session is open yet.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [self] in
             guard !started else { return }
             guard cameras.count == 1 else { finish("Expected one Fujifilm USB camera; found \(cameras.count). No session opened."); return }
             started = true; camera = cameras[0]; camera?.delegate = self
