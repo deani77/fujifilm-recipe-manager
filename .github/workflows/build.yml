@@ -28,7 +28,7 @@ jobs:
           bin_dir=$(swift build --package-path Linux -c release --show-bin-path)
           tar -C "$bin_dir" -czf recipe-manager-linux-x86_64.tar.gz RecipeManagerLinux
       - name: Publish the Ubuntu desktop preview
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: recipe-manager-linux-x86_64
           path: recipe-manager-linux-x86_64.tar.gz
