@@ -43,6 +43,9 @@ struct LibraryView: View {
     @State private var showInspector = false
     @State private var confirmDownload = false
     @State private var uploading: Recipe?
+    @State private var showBackups = false
+    @State private var showCompatibility = false
+    @State private var pendingBackupImport: URL?
     private var selected: Recipe? { model.document.recipes.first { $0.id == model.selectedID } }
     private var filtered: [Recipe] {
         model.document.recipes(matching: search)
@@ -63,10 +66,19 @@ struct LibraryView: View {
                             Text(recipeSubtitle(recipe))
                                 .font(.caption).foregroundStyle(.secondary)
                         }.padding(.vertical, 4).tag(recipe.id)
+                            .contextMenu {
+                                Button("Delete recipe…", systemImage: "trash", role: .destructive) { deleting = recipe }
+                                    .disabled(!model.canEdit)
+                            }
                     }
                 }.searchable(text: $search, prompt: "Find a recipe or author")
+                    .onDeleteCommand { if model.canEdit { deleting = selected } }
                 HStack {
                     Text("\(model.document.recipes.count) recipes").font(.caption)
+                    Button("Delete selected recipe", systemImage: "trash") { deleting = selected }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                        .help("Delete selected recipe (a recovery copy is kept)")
+                        .disabled(!model.canEdit || selected == nil)
                     Spacer()
                     Image(systemName: "internaldrive").foregroundStyle(.secondary)
                     Text("Offline library").font(.caption).foregroundStyle(.secondary)
@@ -83,12 +95,12 @@ struct LibraryView: View {
                         }
                         HStack {
                             Button("Edit", systemImage: "pencil") { editing = selected }
-                            Button("Duplicate", systemImage: "plus.square.on.square") { _ = model.save(selected.duplicated()) }
+                            Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicate(selected) }
                             Button("Export recipe", systemImage: "square.and.arrow.up") { model.exportDocument(recipe: selected) }
                             Button("Upload to camera…", systemImage: "arrow.up.to.line") { uploading = selected }
                             Spacer()
                             Button("Delete", systemImage: "trash", role: .destructive) { deleting = selected }
-                        }.disabled(!model.canSave || model.isDownloading || model.isUploading)
+                        }.disabled(!model.canEdit)
                         if !selected[text: "author"].isEmpty { LabeledContent("Author", value: selected[text: "author"]) }
                         if !selected[text: "source"].isEmpty { LabeledContent("Source", value: selected[text: "source"]) }
                         Divider()
@@ -114,42 +126,65 @@ struct LibraryView: View {
                 } description: {
                     Text(model.canSave ? "Create a recipe or import a Recipe Manager JSON library. Everything stays on this Mac." : "Reload after resolving the file error. The existing library will not be overwritten.")
                 } actions: {
-                    if model.canSave { Button("Create recipe") { editing = Recipe() }.buttonStyle(.borderedProminent) }
+                    if model.canSave { Button("Create recipe") { editing = Recipe() }.buttonStyle(.borderedProminent).disabled(!model.canEdit) }
                 }
             }
         }
         .frame(minWidth: 950, minHeight: 650)
         .toolbar {
-            Button("New recipe", systemImage: "plus") { editing = Recipe() }.disabled(!model.canSave)
+            Button("New recipe", systemImage: "plus") { editing = Recipe() }.disabled(!model.canEdit)
             Menu("Library", systemImage: "folder") {
-                Button("Import JSON…") { model.importDocument() }.disabled(!model.canSave)
-                Button("Export library…") { model.exportDocument() }.disabled(!model.canSave)
+                Button("Import JSON…") { model.importDocument() }.disabled(!model.canEdit)
+                Button("Export library…") { model.exportDocument() }.disabled(!model.canEdit)
+                Button("Recipe backups…") { showBackups = true }.disabled(model.isBusy)
+                Button("Resolve duplicate names…") { model.resolveDuplicateNames() }
+                    .disabled(!model.canEdit || !model.document.hasDuplicateNames)
+                Button("Camera compatibility…") { showCompatibility = true }.disabled(model.isBusy)
                 Divider()
-                Button("Reload from disk") { model.reload() }
+                Button("Reload from disk") { model.reload() }.disabled(model.isBusy)
             }
             .accessibilityLabel("Library")
             .help("Import, export or reload your recipe library")
             Button("Download C1–C4", systemImage: "arrow.down.to.line") { confirmDownload = true }
-                .disabled(!model.canSave || model.isDownloading || model.isUploading)
+                .disabled(!model.canEdit || editing != nil)
                 .confirmationDialog("Download C1–C4 from the camera?", isPresented: $confirmDownload, titleVisibility: .visible) {
                     Button("Download C1–C4") { model.downloadCameraRecipes() }
                 } message: {
                     Text("Connect one X-M5 in USB RAW CONV./BACKUP RESTORE mode and keep an untouched official settings backup. The app cycles through the edit slots and restores the original selection.")
                 }
             Button("Camera inspector", systemImage: "camera") { showInspector = true }
-                .disabled(model.isDownloading || model.isUploading)
+                .disabled(model.isBusy || editing != nil)
         }
         .safeAreaInset(edge: .bottom) {
-            if let notice = model.notice { Text(notice).font(.caption).foregroundStyle(.secondary).padding(8) }
+            VStack(spacing: 4) {
+                if model.document.hasDuplicateNames {
+                    Button("This library contains duplicate names. Review and resolve…") { model.resolveDuplicateNames() }
+                        .disabled(!model.canEdit).font(.caption)
+                }
+                if let notice = model.notice { Text(notice).font(.caption).foregroundStyle(.secondary) }
+            }.padding(8)
         }
-        .sheet(item: $editing) { recipe in RecipeEditor(recipe: recipe) { model.save($0) ? nil : model.message ?? "Unable to save the library." } }
+        .sheet(item: $editing) { recipe in
+            RecipeEditor(recipe: recipe, isNew: !model.document.recipes.contains { $0.id == recipe.id }) {
+                model.save($0) ? nil : model.message ?? "Unable to save the library."
+            }
+        }
         .sheet(isPresented: $showInspector) { InspectorView() }
         .sheet(item: $uploading) { recipe in UploadRecipeView(recipe: recipe, library: model) }
-        .alert("Library error", isPresented: Binding(get: { model.message != nil && editing == nil }, set: { if !$0 { model.message = nil } })) {
+        .sheet(isPresented: $showBackups, onDismiss: {
+            if let url = pendingBackupImport {
+                pendingBackupImport = nil
+                DispatchQueue.main.async { model.importBackup(url) }
+            }
+        }) {
+            BackupsView(library: model) { url in pendingBackupImport = url; showBackups = false }
+        }
+        .sheet(isPresented: $showCompatibility) { CompatibilityView() }
+        .alert("Library error", isPresented: Binding(get: { model.message != nil && editing == nil && !showBackups }, set: { if !$0 { model.message = nil } })) {
             Button("OK") { model.message = nil }
         } message: { Text(model.message ?? "") }
         .confirmationDialog("Delete \(deleting?.name ?? "recipe")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
             Button("Delete recipe", role: .destructive) { if let recipe = deleting { model.delete(recipe.id) }; deleting = nil }
-        } message: { Text("This removes the local library entry. It does not change your camera.") }
+        } message: { Text("This removes the local library entry after saving a recovery copy in Recipe backups. It does not change your camera.") }
     }
 }

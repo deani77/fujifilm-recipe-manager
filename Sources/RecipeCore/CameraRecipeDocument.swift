@@ -38,11 +38,10 @@ public enum CameraRecipeDocument {
                       let parsed = try? spec.parse(NSDecimalNumber(decimal: value).stringValue) else { return }
                 recipe.parameters[key] = parsed
             }
-            text(.filmSimulation, "filmSimulation", Dictionary(uniqueKeysWithValues:
-                RecipeParameter.filmSimulations.map { ($0.code, $0.name) }))
-            text(.dynamicRange, "dynamicRange", [100:"DR100",200:"DR200",400:"DR400",65535:"Auto"])
-            text(.dynamicRangePriority, "dynamicRangePriority", [0:"Off",1:"Weak",2:"Strong",0x8000:"Auto"])
-            text(.whiteBalance, "whiteBalance", [2:"Auto",4:"Daylight",6:"Incandescent",8:"Underwater",0x8001:"Fluorescent 1",0x8002:"Fluorescent 2",0x8003:"Fluorescent 3",0x8006:"Shade",0x8007:"Color temperature",0x8008:"Custom 1",0x8009:"Custom 2",0x800A:"Custom 3",0x8020:"Auto White Priority",0x8021:"Auto Ambience Priority"])
+            for setting in RecipeParameter.cameraEnums {
+                text(setting.property, setting.key, Dictionary(uniqueKeysWithValues:
+                    setting.values.map { ($0.code, $0.name) }))
+            }
             if word(.whiteBalance) == 0x8007 { scaled(.kelvin, "colorTemperature") }
             scaled(.wbShiftRed, "wbShiftRed"); scaled(.wbShiftBlue, "wbShiftBlue")
             for (property, key) in [(FujifilmBankProperty.highlight,"highlight"),(.shadow,"shadow"),(.color,"color"),(.sharpness,"sharpness"),(.clarity,"clarity")] {
@@ -52,8 +51,6 @@ public enum CameraRecipeDocument {
             if let n = word(.highISONoiseReduction), let value = nr[n] { recipe.parameters["highISONoiseReduction"] = .number(Decimal(value)) }
             text(.grain,"grainStrength",[1:"Off",2:"Weak",3:"Strong",4:"Weak",5:"Strong",6:"Off",7:"Off"])
             text(.grain,"grainSize",[2:"Small",3:"Small",4:"Large",5:"Large",6:"Small",7:"Large"])
-            text(.colorChrome,"colorChrome",[1:"Off",2:"Weak",3:"Strong"])
-            text(.colorChromeBlue,"colorChromeBlue",[1:"Off",2:"Weak",3:"Strong"])
             recipe[text: "notes"] = "Imported from X-M5 C\(bank.bank). Compare these provisional display values with the camera menus. Raw values are retained in the JSON export. This is not a full settings backup."
             document.recipes.append(recipe)
         }

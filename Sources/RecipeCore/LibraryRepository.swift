@@ -26,6 +26,9 @@ public final class LibraryRepository {
 
     public func save(_ document: RecipeDocument) throws {
         guard loaded else { throw LibraryError.invalid("load the library successfully before saving") }
+        guard !document.hasDuplicateNames else {
+            throw LibraryError.invalid("resolve duplicate recipe names before saving the library; the existing file is unchanged")
+        }
         let data = try document.encoded()
         try withLock {
             guard try readCurrent() == expectedBytes else { throw LibraryError.conflict }

@@ -41,17 +41,29 @@ public struct RecipeParameter: Identifiable {
         (9, "Monochrome + G"), (10, "Sepia")
     ]
 
+    /// Shared X-M5 enum encodings, in editor menu order. Download and upload use
+    /// the same entries so labels and wire values cannot drift between paths.
+    static let cameraEnums: [(key: String, property: FujifilmBankProperty, values: [(code: UInt16, name: String)])] = [
+        ("filmSimulation", .filmSimulation, filmSimulations),
+        ("dynamicRange", .dynamicRange, [(65535,"Auto"),(100,"DR100"),(200,"DR200"),(400,"DR400")]),
+        ("dynamicRangePriority", .dynamicRangePriority, [(0x8000,"Auto"),(2,"Strong"),(1,"Weak"),(0,"Off")]),
+        ("whiteBalance", .whiteBalance, [
+            (0x8020,"Auto White Priority"),(2,"Auto"),(0x8021,"Auto Ambience Priority"),
+            (0x8008,"Custom 1"),(0x8009,"Custom 2"),(0x800A,"Custom 3"),
+            (0x8007,"Color temperature"),(4,"Daylight"),(0x8006,"Shade"),
+            (0x8001,"Fluorescent 1"),(0x8002,"Fluorescent 2"),(0x8003,"Fluorescent 3"),
+            (6,"Incandescent"),(8,"Underwater")]),
+        ("colorChrome", .colorChrome, [(3,"Strong"),(2,"Weak"),(1,"Off")]),
+        ("colorChromeBlue", .colorChromeBlue, [(3,"Strong"),(2,"Weak"),(1,"Off")])
+    ]
+
     public var choices: [String] {
+        if let setting = Self.cameraEnums.first(where: { $0.key == id }) {
+            return setting.values.map(\.name)
+        }
         switch id {
-        case "filmSimulation": return Self.filmSimulations.map(\.name)
-        case "grainStrength", "colorChrome", "colorChromeBlue": return ["Strong", "Weak", "Off"]
+        case "grainStrength": return ["Strong", "Weak", "Off"]
         case "grainSize": return ["Large", "Small"]
-        case "whiteBalance":
-            return ["Auto White Priority", "Auto", "Auto Ambience Priority", "Custom 1", "Custom 2",
-                    "Custom 3", "Color temperature", "Daylight", "Shade", "Fluorescent 1",
-                    "Fluorescent 2", "Fluorescent 3", "Incandescent", "Underwater"]
-        case "dynamicRange": return ["Auto", "DR100", "DR200", "DR400"]
-        case "dynamicRangePriority": return ["Auto", "Strong", "Weak", "Off"]
         default:
             guard let bounds, let step, step > 0 else { return [] }
             var choices: [String] = []
@@ -70,8 +82,26 @@ public struct RecipeParameter: Identifiable {
         case "grainSize": return values["grainStrength"] != "Off"
         case "colorTemperature": return values["whiteBalance"] == "Color temperature"
         case "dynamicRange", "highlight", "shadow": return values["dynamicRangePriority"] == "Off"
+        case "color": return !isMonochrome(values["filmSimulation"])
         default: return true
         }
+    }
+
+    static let monochromeCodes: Set<UInt16> = [6,7,8,9,10,12,13,14,15]
+    private static func isMonochrome(_ simulation: String?) -> Bool {
+        filmSimulations.contains { $0.name == simulation && monochromeCodes.contains($0.code) }
+    }
+
+    /// Dormant values remain in the library until the user explicitly clears them.
+    /// Grain size is intentional remembered state, even with grain switched Off.
+    public static func inactiveUploadKeys(values: [String: String]) -> [String] {
+        var keys: [String] = []
+        if let wb = values["whiteBalance"], !wb.isEmpty, wb != "Color temperature" { keys.append("colorTemperature") }
+        if let priority = values["dynamicRangePriority"], !priority.isEmpty, priority != "Off" {
+            keys += ["dynamicRange", "highlight", "shadow"]
+        }
+        if isMonochrome(values["filmSimulation"]) { keys.append("color") }
+        return keys.filter { !(values[$0] ?? "").isEmpty }
     }
 
     // X-M5 still-photo Image Quality Setting menu order for supported recipe fields.

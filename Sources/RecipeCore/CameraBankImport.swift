@@ -79,18 +79,15 @@ public enum CameraBankReader {
     /// transport on timeout/disconnect so restoration cannot overlap a pending command.
     public static func read(identity: CameraIdentity,
                             exchange: (BankImportCommand) async throws -> Data) async throws -> [CameraBankSnapshot] {
-        guard identity.model == "X-M5" || identity.model == "FUJIFILM X-M5",
-              identity.firmware == XM5ProtocolReference.reportedFirmware else {
-            throw CameraImportError.invalid("This experimental import is limited to X-M5 firmware 1.30. No selector changed.")
-        }
+        let profile = try CameraProfile.requireTransferSupport(identity)
         let original = try word(try await exchange(.read(.selector)), property: .selector)
-        guard XM5ProtocolReference.customBanks.contains(original) else {
+        guard profile.slots.contains(original) else {
             throw CameraImportError.invalid("Original selector is outside C1–C4; refusing to change it")
         }
         var snapshots: [CameraBankSnapshot] = []
         var failure: Error?
         do {
-            for bank in XM5ProtocolReference.customBanks {
+            for bank in profile.slots {
                 _ = try await exchange(.select(bank))
                 try await Task.sleep(nanoseconds: 100_000_000)
                 guard try word(try await exchange(.read(.selector)), property: .selector) == bank else {

@@ -21,6 +21,24 @@ final class LibraryTests: XCTestCase {
         XCTAssertFalse(RecipeParameter.isEnabled("colorTemperature", values: [:]))
         XCTAssertFalse(RecipeParameter.isEnabled("highlight", values: [:]))
         XCTAssertTrue(RecipeParameter.isEnabled("sharpness", values: original))
+        values["filmSimulation"] = "Acros"
+        XCTAssertFalse(RecipeParameter.isEnabled("color", values: values))
+        values["filmSimulation"] = "Classic Chrome"
+        XCTAssertTrue(RecipeParameter.isEnabled("color", values: values))
+    }
+
+    func testRepositoryReadsLegacyDuplicateNamesButRefusesSavingThemUntilResolved() throws {
+        let url = try temporaryURL()
+        var old = RecipeDocument(); old.recipes = [Recipe(name: "Same"), Recipe(name: "SAME")]
+        let bytes = try old.encoded(); try bytes.write(to: url)
+        let repo = LibraryRepository(url: url)
+        let loaded = try repo.load()
+        XCTAssertEqual(loaded.recipes.count, 2)
+        XCTAssertThrowsError(try repo.save(loaded))
+        XCTAssertEqual(try Data(contentsOf: url), bytes)
+        let resolved = try loaded.resolvingDuplicateNames(resolve: { _, _ in .keepExisting })
+        try repo.save(resolved)
+        XCTAssertEqual(try repo.load().recipes.count, 1)
     }
     private func fixture(_ name: String) throws -> Data {
         try Data(contentsOf: Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures")!)
@@ -67,7 +85,9 @@ final class LibraryTests: XCTestCase {
     }
     func testRejectsDuplicateIDsAndNewerSchema() throws {
         let doc = try RecipeDocument(data: fixture("future-fields-v1"))
-        XCTAssertThrowsError(try doc.merging(doc))
+        XCTAssertEqual(try doc.merging(doc), doc)
+        var duplicateIDs = doc; duplicateIDs.recipes += doc.recipes
+        XCTAssertThrowsError(try duplicateIDs.validate())
         let newer = Data(String(data: try fixture("future-fields-v1"), encoding: .utf8)!.replacingOccurrences(of: "\"schemaVersion\": 1", with: "\"schemaVersion\": 2").utf8)
         XCTAssertThrowsError(try RecipeDocument(data: newer))
         XCTAssertThrowsError(try RecipeDocument(data: Data("{}".utf8)))

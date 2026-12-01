@@ -21,6 +21,26 @@ final class CameraUploadTests: XCTestCase {
         ] { XCTAssertThrowsError(try CameraUploadPlanner.validateRecipe(recipe(parameters))) }
     }
 
+    func testEditorReportsDependenciesBeforeADeviceIsConnectedWithoutMutatingValues() {
+        let manual = recipe(["filmSimulation": .string("Acros"), "color": .number(2),
+                             "whiteBalance": .string("Daylight"), "colorTemperature": .number(5300),
+                             "dynamicRangePriority": .string("Strong"), "highlight": .number(-1)])
+        let original = manual
+        let issues = CameraUploadPlanner.editingIssues(manual)
+        XCTAssertTrue(issues.contains { $0.contains("Inactive settings") && $0.contains("Color") && $0.contains("Highlight") })
+        XCTAssertTrue(issues.contains { $0.contains("both white-balance shifts") })
+        XCTAssertTrue(issues.contains { $0.contains("Kelvin value") })
+        XCTAssertEqual(manual, original)
+        var corrected = manual
+        for key in RecipeParameter.inactiveUploadKeys(values: corrected.parameters.mapValues(\.displayText)) {
+            corrected.parameters.removeValue(forKey: key)
+        }
+        corrected.parameters["wbShiftRed"] = .number(0); corrected.parameters["wbShiftBlue"] = .number(0)
+        XCTAssertTrue(CameraUploadPlanner.editingIssues(corrected).isEmpty)
+        XCTAssertFalse(CameraUploadPlanner.editingIssues(recipe(["highlight": .number(-1)])).isEmpty)
+        XCTAssertFalse(CameraUploadPlanner.editingIssues(recipe(["grainStrength": .string("Weak")])).isEmpty)
+    }
+
     func testInvalidSlotsAndDependencyConflicts() throws {
         let camera = SimulatedCamera()
         for slot: UInt16 in [0,5,7,65535] {
@@ -57,6 +77,29 @@ final class CameraUploadTests: XCTestCase {
         let command = try CameraTransferCommand.write(camera.recipeWrites[0].1).encoded(transaction:7)
         XCTAssertEqual(command.command,Data([16,0,0,0,1,0,0x16,0x10,7,0,0,0,0x8D,0xD1,0,0]))
         XCTAssertEqual(command.outData,SimulatedCamera.name("New Look"))
+    }
+
+    func testEnumSettingsPreserveWireValuesAcrossUploadAndDownload() async throws {
+        let camera = SimulatedCamera()
+        let parameters: [String: JSONValue] = [
+            "filmSimulation": .string("Reala Ace"), "dynamicRange": .string("DR400"),
+            "dynamicRangePriority": .string("Off"), "whiteBalance": .string("Auto Ambience Priority"),
+            "colorChrome": .string("Weak"), "colorChromeBlue": .string("Strong"),
+            "wbShiftRed": .number(0), "wbShiftBlue": .number(0)
+        ]
+        let preview = try CameraUploadPlanner.prepare(recipe: recipe(parameters), target: 1, baseline: camera.snapshots)
+        try await CameraBankWriter.upload(preview, identity: identity, saveBaseline: { _ in }) { try camera.exchange($0) }
+        let expected: [FujifilmBankProperty: UInt16] = [
+            .filmSimulation: 20, .dynamicRange: 400, .dynamicRangePriority: 0,
+            .whiteBalance: 0x8021, .colorChrome: 2, .colorChromeBlue: 3
+        ]
+        for (property, code) in expected {
+            XCTAssertEqual(camera.banks[1]?[property], SimulatedCamera.word(code))
+        }
+        let downloaded = try CameraRecipeDocument.make(identity: identity, banks: camera.snapshots).recipes[0]
+        for (key, value) in parameters {
+            XCTAssertEqual(downloaded.parameters[key], value)
+        }
     }
 
     func testGrainOffUsesReconstructionAndVerifiesRememberedSize() async throws {

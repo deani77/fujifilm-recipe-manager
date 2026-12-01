@@ -30,7 +30,7 @@ public enum JSONValue: Codable, Equatable {
 }
 
 public enum LibraryError: LocalizedError {
-    case invalid(String), newerVersion, conflict, tooLarge, metadataConflict(String)
+    case invalid(String), newerVersion, conflict, tooLarge, metadataConflict(String), recipeConflict(String), cancelled
     public var errorDescription: String? {
         switch self {
         case .invalid(let reason): return "Invalid recipe document: \(reason)"
@@ -38,6 +38,8 @@ public enum LibraryError: LocalizedError {
         case .conflict: return "The library changed on disk. Reload it before saving; your draft has not been saved."
         case .tooLarge: return "Recipe documents must be 5 MB or smaller."
         case .metadataConflict(let key): return "Import contains conflicting library metadata (\(key)). Nothing was imported."
+        case .recipeConflict(let name): return "A recipe named \"\(name)\" already exists. Edit that recipe or choose a different name."
+        case .cancelled: return "Import cancelled. The library has not changed."
         }
     }
 }
@@ -52,6 +54,31 @@ public struct Recipe: Identifiable, Equatable {
     public var parameters: [String: JSONValue] {
         get { fields["parameters"]?.object ?? [:] }
         set { fields["parameters"] = .object(newValue) }
+    }
+    /// Name identity is independent of locale, case and surrounding whitespace.
+    public var nameKey: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+            .precomposedStringWithCanonicalMapping
+            .folding(options: .caseInsensitive, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    /// Ignore volatile camera provenance, but retain unknown fields and raw camera
+    /// settings when deciding whether two records can safely share one library entry.
+    public func hasSameContent(as other: Recipe) -> Bool {
+        func content(_ recipe: Recipe) -> [String: JSONValue] {
+            var fields = recipe.fields
+            fields.removeValue(forKey: "id"); fields.removeValue(forKey: "name")
+            if var camera = fields["cameraImport"]?.object {
+                for key in ["importedAt", "bank", "selectorRestored"] { camera.removeValue(forKey: key) }
+                fields["cameraImport"] = .object(camera)
+                if let bank = recipe.fields["cameraImport"]?.object?["bank"] {
+                    let generated = "Imported from X-M5 C\(bank.displayText). Compare these provisional display values with the camera menus. Raw values are retained in the JSON export. This is not a full settings backup."
+                    if fields["notes"] == .string(generated) { fields.removeValue(forKey: "notes") }
+                }
+            }
+            return fields
+        }
+        return nameKey == other.nameKey && content(self) == content(other)
     }
     public init(name: String = "Untitled recipe") {
         fields = ["id": .string(UUID().uuidString), "name": .string(name), "parameters": .object([:])]
@@ -75,6 +102,8 @@ public struct Recipe: Identifiable, Equatable {
         set { fields[key] = .string(newValue) }
     }
 }
+
+public enum RecipeConflictResolution { case keepExisting, useIncoming, cancel }
 
 public struct RecipeDocument: Equatable {
     public static let maximumBytes = 5 * 1024 * 1024
@@ -145,14 +174,67 @@ public struct RecipeDocument: Equatable {
         return data
     }
 
-    /// An import is all-or-nothing. Never silently overwrite an existing UUID or unknown metadata.
-    public func merging(_ incoming: RecipeDocument) throws -> RecipeDocument {
+    public var hasDuplicateNames: Bool { Set(recipes.map(\.nameKey)).count != recipes.count }
+
+    /// Manual edits cannot introduce a second entry with the same name.
+    public func saving(_ recipe: Recipe) throws -> RecipeDocument {
+        guard !recipes.contains(where: { $0.id != recipe.id && $0.nameKey == recipe.nameKey }) else {
+            throw LibraryError.recipeConflict(recipe.name)
+        }
+        var result = self
+        if let index = result.recipes.firstIndex(where: { $0.id == recipe.id }) { result.recipes[index] = recipe }
+        else { result.recipes.append(recipe) }
+        try result.validate()
+        return result
+    }
+
+    public func duplicating(_ recipe: Recipe) -> Recipe {
+        var copy = recipe.duplicated()
+        let base = copy.name
+        var suffix = 2
+        while recipes.contains(where: { $0.nameKey == copy.nameKey }) {
+            copy.name = "\(base) \(suffix)"; suffix += 1
+        }
+        return copy
+    }
+
+    /// Read older libraries without deleting records; consolidate only when requested.
+    public func resolvingDuplicateNames(resolve: (Recipe, Recipe) throws -> RecipeConflictResolution) throws -> RecipeDocument {
+        var empty = RecipeDocument(); empty.metadata = metadata
+        return try empty.merging(self, resolve: resolve)
+    }
+
+    /// Compute a complete candidate before any disk write. Repeated imports are
+    /// idempotent; differing records require an explicit choice, never last-write-wins.
+    public func merging(_ incoming: RecipeDocument,
+                        resolve: (Recipe, Recipe) throws -> RecipeConflictResolution = { existing, _ in
+                            throw LibraryError.recipeConflict(existing.name)
+                        }) throws -> RecipeDocument {
+        try validate(); try incoming.validate()
         var result = self
         for (key, value) in incoming.metadata {
             if let old = result.metadata[key], old != value { throw LibraryError.metadataConflict(key) }
             result.metadata[key] = value
         }
-        result.recipes += incoming.recipes
+        guard !hasDuplicateNames else { throw LibraryError.invalid("resolve existing duplicate names before importing") }
+        for recipe in incoming.recipes {
+            let idIndex = result.recipes.firstIndex(where: { $0.id == recipe.id })
+            let nameIndex = result.recipes.firstIndex(where: { $0.nameKey == recipe.nameKey })
+            if let idIndex, let nameIndex, idIndex != nameIndex {
+                throw LibraryError.invalid("incoming ID and name match different library recipes; rename or correct the incoming recipe first")
+            }
+            guard let index = idIndex ?? nameIndex else { result.recipes.append(recipe); continue }
+            let existing = result.recipes[index]
+            if existing.hasSameContent(as: recipe) { continue }
+            switch try resolve(existing, recipe) {
+            case .keepExisting: break
+            case .useIncoming:
+                var fields = recipe.fields
+                fields["id"] = .string(existing.id.uuidString)
+                result.recipes[index] = try Recipe(fields: fields)
+            case .cancel: throw LibraryError.cancelled
+            }
+        }
         try result.validate()
         return result
     }

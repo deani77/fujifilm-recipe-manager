@@ -46,7 +46,7 @@ the original selection; it is not a strictly read-only camera operation.
 
 Snapshots are stored privately in the app's Application Support directory under
 `FujifilmRecipeManager/upload-snapshots`, with a unique filename and permissions 0600.
-The UI can reveal a saved snapshot. It is not an official restorable settings backup.
+The default path follows the active library location; development libraries keep separate snapshots. Snapshot files refuse overwrite and their bytes are read back before writing any recipe property. The UI can reveal a saved snapshot; Library → Recipe backups can inspect or import it into the local library. Importing never writes to the camera. It is not an official restorable settings backup.
 
 ## Supported parameters and state rules
 
