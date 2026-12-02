@@ -8,7 +8,7 @@ jobs:
   build:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and test offline library
         run: swift test
       - name: Package sandboxed app
@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     container: swift:6.4.3-noble
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and test the shared recipe core
         run: swift test
       - name: Install GTK 4 development headers
@@ -28,7 +28,7 @@ jobs:
           bin_dir=$(swift build --package-path Linux -c release --show-bin-path)
           tar -C "$bin_dir" -czf recipe-manager-linux-x86_64.tar.gz RecipeManagerLinux
       - name: Publish the Ubuntu desktop preview
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: recipe-manager-linux-x86_64
           path: recipe-manager-linux-x86_64.tar.gz
