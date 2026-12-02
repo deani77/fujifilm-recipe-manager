@@ -11,8 +11,9 @@ struct RecipeEditor: View {
     @State private var values: [String: String]
     @State private var error: String?
     let onSave: (Recipe) -> String?
+    let isNew: Bool
 
-    init(recipe: Recipe, onSave: @escaping (Recipe) -> String?) {
+    init(recipe: Recipe, isNew: Bool, onSave: @escaping (Recipe) -> String?) {
         _original = State(initialValue: recipe)
         _name = State(initialValue: recipe.name)
         _author = State(initialValue: recipe[text: "author"])
@@ -20,6 +21,11 @@ struct RecipeEditor: View {
         _notes = State(initialValue: recipe[text: "notes"])
         _values = State(initialValue: recipe.parameters.mapValues(\.displayText))
         self.onSave = onSave
+        self.isNew = isNew
+    }
+    private var issues: [String] {
+        do { return CameraUploadPlanner.editingIssues(try draft()) }
+        catch { return [error.localizedDescription] }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -41,6 +47,19 @@ struct RecipeEditor: View {
                                 || !RecipeParameter.isEnabled(spec.id, values: values))
                     }
                 }
+                Section("X-M5 compatibility") {
+                    if issues.isEmpty {
+                        Text("Entered values pass local checks. The chosen camera slot is checked during the upload preview.")
+                    } else {
+                        ForEach(issues, id: \.self) { Text($0).foregroundStyle(.orange) }
+                        if !RecipeParameter.inactiveUploadKeys(values: values).isEmpty {
+                            Button("Clear inactive settings") {
+                                for key in RecipeParameter.inactiveUploadKeys(values: values) { values[key] = "" }
+                            }
+                        }
+                        if !isNew { Text("Imported values can be preserved locally. Resolve these issues before uploading.").font(.caption) }
+                    }
+                }
             }.formStyle(.grouped)
             if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             HStack {
@@ -48,6 +67,7 @@ struct RecipeEditor: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save recipe") { save() }.keyboardShortcut(.defaultAction)
+                    .disabled(isNew && !issues.isEmpty)
             }
         }.padding(20).frame(width: 660, height: 700)
     }
@@ -72,21 +92,27 @@ struct RecipeEditor: View {
         }
     }
 
+    private func draft() throws -> Recipe {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw LibraryError.invalid("name is required") }
+        var recipe = original
+        recipe.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Do not coerce unedited imported metadata of an unknown type into empty text.
+        if author != original[text: "author"] { recipe[text: "author"] = author }
+        if source != original[text: "source"] { recipe[text: "source"] = source }
+        if notes != original[text: "notes"] { recipe[text: "notes"] = notes }
+        for spec in RecipeParameter.all {
+            let input = values[spec.id] ?? ""
+            if input != (original.parameters[spec.id]?.displayText ?? "") {
+                recipe.parameters[spec.id] = try spec.parse(input)
+            }
+        }
+        return recipe
+    }
+
     private func save() {
         do {
-            guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw LibraryError.invalid("name is required") }
-            var recipe = original
-            recipe.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            // Do not coerce unedited imported metadata of an unknown type into empty text.
-            if author != original[text: "author"] { recipe[text: "author"] = author }
-            if source != original[text: "source"] { recipe[text: "source"] = source }
-            if notes != original[text: "notes"] { recipe[text: "notes"] = notes }
-            for spec in RecipeParameter.all {
-                let input = values[spec.id] ?? ""
-                if input != (original.parameters[spec.id]?.displayText ?? "") {
-                    recipe.parameters[spec.id] = try spec.parse(input)
-                }
-            }
+            let recipe = try draft()
+            if isNew, let issue = CameraUploadPlanner.editingIssues(recipe).first { error = issue; return }
             if let failure = onSave(recipe) { error = failure }
             else { dismiss() }
         } catch { self.error = error.localizedDescription }

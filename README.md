@@ -27,7 +27,15 @@ The script signs in a temporary folder and outputs a ZIP, avoiding cloud-sync me
 
 Use **New recipe**, enter the recipe and attribution, then **Save recipe**. Blank settings remain unspecified; numbers use display units rather than PTP values. Saving edits the local library. Uploading to a chosen camera slot is a separate preview and confirmation. Unsupported/imported fields are retained locally.
 
-The **Library** menu imports or exports versioned Recipe Manager JSON. Import adds all entries or fails without changes if IDs or library metadata conflict. Exports are local recipe documents, **not camera settings backups**. See [document format and storage](docs/LIBRARY_FORMAT.md) for details, migration and file recovery.
+The **Library** menu imports or exports versioned Recipe Manager JSON. Import recognises recipes by name (case-insensitive, ignoring surrounding spaces). Identical entries are kept once; differing settings or metadata require an explicit choice. A cancelled or failed merge leaves the library unchanged. Conflicting document metadata is rejected. Older duplicate-name libraries remain readable; use Library → Resolve duplicate names before saving. Exports are local recipe documents, **not camera settings backups**. See [document format and storage](docs/LIBRARY_FORMAT.md) for details, migration and file recovery.
+
+Delete a selected recipe using the sidebar trash button, the list’s right-click menu, the Delete key while the list is focused, or the detail-view Delete action. Confirm before removing it. A recovery copy is saved first; recover recipes through **Library → Recipe backups…**. Camera slots are unaffected.
+
+## Recipe backups and duplicate names
+
+**Library → Recipe backups…** shows source downloads, pre-upload snapshots, imported documents and pre-change library copies. Downloads save every slot before merging, so repeated names never discard the backup of a slot. Upload saves and reads back its snapshot before writing. Backups are kept separately from the one-recipe-per-name library and are not automatically deleted. Inspect them, reveal them in Finder, or import recipes back into the local library. Importing a backup never writes to the camera.
+
+New recipes use dropdowns for X-M5 adjustments and must pass local name, value and dependency checks. The editor explains missing WB shifts and inactive settings. **Clear inactive settings** only changes the draft when explicitly selected. Existing imported/future values can be preserved locally with compatibility warnings; the destination is checked during upload preview.
 
 ## Import recipes from the X-M5
 
@@ -69,6 +77,9 @@ camera settings are not uploaded. See [upload scope and validation](docs/CAMERA_
 Opening the inspector does not start scanning. A future owner-led test requires an official backup acknowledgement, then an explicit scan and identity request. Only local Fujifilm USB devices are listed. The sole PTP command is GetDeviceInfo; the serial number is discarded. There is no bank-selector, capture, tether-enable, restore or settings-write API. No hardware compatibility is claimed from parser tests or bundle signing.
 
 ## Documentation
+
+- [Core requirements and current feature coverage](docs/FEATURE_COVERAGE.md)
+- [Camera compatibility and processor-family targets](docs/CAMERA_COMPATIBILITY.md)
 
 - [X-M5 USB protocol, evidence and implementation boundaries](docs/USB_PROTOCOL.md)
 - [Phase 1 feasibility and evidence](docs/FEASIBILITY.md)

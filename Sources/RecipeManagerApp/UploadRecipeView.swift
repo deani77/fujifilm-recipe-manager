@@ -17,8 +17,9 @@ final class UploadController: ObservableObject {
     private let camera = CameraUpload()
     private let busyChanged: (Bool) -> Void
     private let canBegin: () -> Bool
-    init(recipe: Recipe, canBegin: @escaping () -> Bool, busyChanged: @escaping (Bool) -> Void) {
-        self.recipe = recipe; self.canBegin = canBegin; self.busyChanged = busyChanged
+    private let backups: RecipeBackupStore
+    init(recipe: Recipe, backups: RecipeBackupStore, canBegin: @escaping () -> Bool, busyChanged: @escaping (Bool) -> Void) {
+        self.recipe = recipe; self.backups = backups; self.canBegin = canBegin; self.busyChanged = busyChanged
     }
     var ready: Bool { backupReady && stillSlot && (1...4).contains(target) && !busy && canBegin() }
     func invalidatePreview() { prepared = nil; error = nil }
@@ -39,9 +40,7 @@ final class UploadController: ObservableObject {
     }
     func upload() {
         guard ready, let prepared, !prepared.preview.changes.isEmpty else { return }
-        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("FujifilmRecipeManager/upload-snapshots")
-        let snapshot = root.appendingPathComponent("before-upload-\(UUID().uuidString).json")
+        let snapshot = backups.newURL(kind: .beforeUpload)
         error = nil; status = "Checking the preview, saving a snapshot and uploading to C\(target)…"
         setBusy(true)
         camera.upload(prepared,snapshotURL:snapshot) { [self] result in
@@ -65,8 +64,8 @@ struct UploadRecipeView: View {
     @State private var confirmWrite = false
     init(recipe: Recipe, library: LibraryModel) {
         self.library = library
-        _upload = StateObject(wrappedValue: UploadController(recipe:recipe,
-            canBegin: { !library.isDownloading && !library.isUploading },
+        _upload = StateObject(wrappedValue: UploadController(recipe:recipe, backups: library.backups,
+            canBegin: { library.canEdit },
             busyChanged: { library.isUploading = $0 }))
     }
     var body: some View {

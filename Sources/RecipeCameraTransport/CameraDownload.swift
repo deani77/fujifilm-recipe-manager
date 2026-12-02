@@ -251,10 +251,7 @@ public final class CameraUpload {
             guard cameraID == prepared.cameraID else { throw CameraImportError.invalid("The connected camera changed. Prepare a new preview.") }
             try await CameraBankWriter.upload(prepared.preview, identity: identity, saveBaseline: { banks in
                 let document = try CameraRecipeDocument.make(identity: identity, banks: banks)
-                try FileManager.default.createDirectory(at: snapshotURL.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-                // A settings snapshot assists inspection; it is not a restorable official backup.
-                try document.encoded().write(to: snapshotURL, options: .withoutOverwriting)
-                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: snapshotURL.path)
+                try RecipeBackupStore.save(document, to: snapshotURL)
             }, exchange: exchange)
             return true
         }, completion: { [weak self] result in

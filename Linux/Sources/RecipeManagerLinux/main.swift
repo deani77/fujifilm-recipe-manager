@@ -13,7 +13,11 @@ private final class LibraryWindow {
     private var editor: Widget?
     private var editorFields: [String: (widget: Widget, choices: [String])] = [:]
     private var editorError: Widget?
+    private var canSave = false
+    private var selectedID: UUID?
+    private var deletion: (window: Widget, id: UUID, error: Widget)?
     private lazy var newRecipe = gtk_button_new_with_label("New recipe")!
+    private lazy var deleteRecipe = gtk_button_new_with_label("Delete selected recipe…")!
     private lazy var list = gtk_list_box_new()!
     private lazy var detail = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12)!
     private lazy var footer = recipe_label("Offline library")!
@@ -40,6 +44,7 @@ private final class LibraryWindow {
         recipe_add(menu, unavailable("Export library…"))
         recipe_add(menu, reload)
         recipe_on_click(newRecipe, { _, context in owner(context).openEditor() }, context)
+        recipe_on_click(deleteRecipe, { _, context in owner(context).confirmDelete() }, context)
         recipe_header_add(header, newRecipe)
         recipe_header_add(header, recipe_menu(menu))
         recipe_header_add(header, unavailable("Download C1–C4"))
@@ -59,6 +64,7 @@ private final class LibraryWindow {
             owner(context).show(row.map { Int(gtk_list_box_row_get_index($0)) })
         }, context)
         recipe_add(sidebar, recipe_scroll(list))
+        recipe_add(sidebar, deleteRecipe)
         recipe_add(sidebar, footer)
 
         inset(detail, by: 24)
@@ -75,10 +81,12 @@ private final class LibraryWindow {
     private func reloadLibrary() {
         do {
             document = try repository.load()
+            canSave = true
             recipe_set_text(status, "")
             gtk_widget_set_sensitive(newRecipe, 1)
         } catch {
             document = RecipeDocument()
+            canSave = false
             gtk_widget_set_sensitive(newRecipe, 0)
             recipe_set_text(status, error.localizedDescription)
         }
@@ -100,7 +108,7 @@ private final class LibraryWindow {
         for parameter in RecipeParameter.all {
             addEditorField(parameter.id, parameter.label, hint: parameter.hint, choices: parameter.choices, to: form)
         }
-        for key in ["grainStrength", "whiteBalance", "dynamicRangePriority"] {
+        for key in ["grainStrength", "whiteBalance", "dynamicRangePriority", "filmSimulation"] {
             if let field = editorFields[key] {
                 recipe_on_choice_changed(field.widget, { _, _, context in
                     owner(context).refreshEditorDependencies()
@@ -125,7 +133,7 @@ private final class LibraryWindow {
         recipe_add(actions, save)
         recipe_add(content, actions)
 
-        let dialog = recipe_editor(window, content, { _, context in
+        let dialog = recipe_dialog(window, content, "New recipe", 580, 630, { _, context in
             let window = owner(context)
             window.editorFields.removeAll()
             window.editorError = nil
@@ -193,8 +201,8 @@ private final class LibraryWindow {
                 settings[parameter.id] = try parameter.parse(text(parameter.id))
             }
             recipe.parameters = settings
-            var candidate = document
-            candidate.recipes.append(recipe)
+            if let issue = CameraUploadPlanner.editingIssues(recipe).first { throw LibraryError.invalid(issue) }
+            let candidate = try document.saving(recipe)
             try repository.save(candidate)
             document = candidate
             refresh(selectedID: recipe.id)
@@ -222,12 +230,16 @@ private final class LibraryWindow {
 
     private func show(_ index: Int?) {
         recipe_clear(detail)
+        selectedID = nil
+        gtk_widget_set_sensitive(deleteRecipe, 0)
         guard let index, visibleRecipes.indices.contains(index) else {
             recipe_add(detail, label(query.isEmpty ? "Your recipe notebook" : "No matching recipes", style: "title-2"))
             return
         }
 
         let recipe = visibleRecipes[index]
+        selectedID = recipe.id
+        gtk_widget_set_sensitive(deleteRecipe, canSave ? 1 : 0)
         recipe_add(detail, label(recipe.name, style: "title-1"))
         recipe_add(detail, label(simulation(recipe), style: "dim-label"))
         let actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)!
@@ -237,7 +249,10 @@ private final class LibraryWindow {
         let spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0)!
         gtk_widget_set_hexpand(spacer, 1)
         recipe_add(actions, spacer)
-        recipe_add(actions, unavailable("Delete"))
+        let delete = gtk_button_new_with_label("Delete…")!
+        recipe_on_click(delete, { _, context in owner(context).confirmDelete() }, Unmanaged.passUnretained(self).toOpaque())
+        gtk_widget_set_sensitive(delete, canSave ? 1 : 0)
+        recipe_add(actions, delete)
         recipe_add(detail, actions)
 
         for (key, title) in [("author", "Author"), ("source", "Source")] where !recipe[text: key].isEmpty {
@@ -253,6 +268,48 @@ private final class LibraryWindow {
             recipe_add(detail, label("Notes", style: "heading"))
             recipe_add(detail, label(recipe[text: "notes"]))
         }
+    }
+
+    private func confirmDelete() {
+        guard canSave, deletion == nil, editor == nil, let window, let selectedID,
+              let recipe = document.recipes.first(where: { $0.id == selectedID }) else { return }
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        let content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12)!
+        inset(content, by: 20)
+        recipe_add(content, label("Delete \(recipe.name)?", style: "title-3"))
+        recipe_add(content, label("A recovery copy is saved before this local entry is removed. Your camera is unaffected."))
+        let error = label("")
+        gtk_widget_add_css_class(error, "error")
+        recipe_add(content, error)
+        let actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)!
+        let cancel = gtk_button_new_with_label("Cancel")!
+        let remove = gtk_button_new_with_label("Delete recipe")!
+        gtk_widget_add_css_class(remove, "destructive-action")
+        recipe_on_click(cancel, { _, context in
+            if let dialog = owner(context).deletion { recipe_close(dialog.window) }
+        }, context)
+        recipe_on_click(remove, { _, context in owner(context).deleteSelectedRecipe() }, context)
+        recipe_add(actions, cancel); recipe_add(actions, remove); recipe_add(content, actions)
+        let dialog = recipe_dialog(window, content, "Delete recipe", 440, 200, { _, context in
+            owner(context).deletion = nil; return 0
+        }, context)!
+        deletion = (dialog, selectedID, error)
+        recipe_present(dialog)
+    }
+
+    private func deleteSelectedRecipe() {
+        guard canSave, let deletion else { return }
+        do {
+            var candidate = document
+            candidate.recipes.removeAll { $0.id == deletion.id }
+            let store = RecipeBackupStore(root: repository.url.deletingLastPathComponent())
+            let backup = try store.save(document, kind: .library)
+            try repository.save(candidate)
+            document = candidate
+            recipe_close(deletion.window)
+            refresh()
+            recipe_set_text(status, "Recipe deleted. Recovery copy: \(backup.path)")
+        } catch { recipe_set_text(deletion.error, error.localizedDescription) }
     }
 
     private func simulation(_ recipe: Recipe) -> String {

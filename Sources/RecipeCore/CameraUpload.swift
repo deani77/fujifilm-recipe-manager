@@ -50,6 +50,34 @@ public struct CameraUploadPreview {
 }
 
 public enum CameraUploadPlanner {
+    /// Camera-independent checks for the editor. Destination-dependent validation
+    /// still runs against the actual bank immediately before preview and upload.
+    public static func editingIssues(_ recipe: Recipe) -> [String] {
+        var issues: [String] = []
+        do { try validateRecipe(recipe) } catch { issues.append(error.localizedDescription) }
+        let values = recipe.parameters.mapValues(\.displayText)
+        let inactive = RecipeParameter.inactiveUploadKeys(values: values)
+        if !inactive.isEmpty {
+            let labels = inactive.map { key in RecipeParameter.all.first { $0.id == key }!.label }
+            issues.append("Inactive settings are still specified: \(labels.joined(separator: ", ")). Clear them before uploading.")
+        }
+        if values["whiteBalance"] != nil || values["colorTemperature"] != nil {
+            if values["wbShiftRed"] == nil || values["wbShiftBlue"] == nil {
+                issues.append("Choose both white-balance shifts, including zero, when specifying white balance or Kelvin.")
+            }
+        }
+        if values["colorTemperature"] != nil && values["whiteBalance"] != "Color temperature" {
+            issues.append("Choose Color temperature white balance for a Kelvin value.")
+        }
+        if ["dynamicRange", "highlight", "shadow"].contains(where: { values[$0] != nil }), values["dynamicRangePriority"] == nil {
+            issues.append("Choose D range priority Off when specifying dynamic range or tone curves.")
+        }
+        if values["grainStrength"] != nil && values["grainStrength"] != "Off" && values["grainSize"] == nil {
+            issues.append("Choose a grain size when specifying grain strength.")
+        }
+        return issues
+    }
+
     static func word(_ n: UInt16) -> Data { Data([UInt8(n & 255), UInt8(n >> 8)]) }
     static func number(_ data: Data?, _ property: FujifilmBankProperty) throws -> UInt16 {
         guard let data, case .word(let value) = try FujifilmPropertyValue.decode(data, for: property) else {
@@ -94,16 +122,11 @@ public enum CameraUploadPlanner {
         for n in nameUnits { encodedName.append(contentsOf: [UInt8(n),0]) }
         encodedName.append(contentsOf: [0,0])
         if oldName != recipe.name { desired[.name] = encodedName; labels[.name] = ("Name", recipe.name) }
-        let enums: [(String, FujifilmBankProperty, [String: UInt16])] = [
-            ("filmSimulation", .filmSimulation, Dictionary(uniqueKeysWithValues: RecipeParameter.filmSimulations.map { ($0.name,$0.code) })),
-            ("dynamicRange", .dynamicRange, ["Auto":65535,"DR100":100,"DR200":200,"DR400":400]),
-            ("dynamicRangePriority", .dynamicRangePriority, ["Off":0,"Weak":1,"Strong":2,"Auto":0x8000]),
-            ("whiteBalance", .whiteBalance, ["Auto":2,"Daylight":4,"Incandescent":6,"Underwater":8,"Fluorescent 1":0x8001,"Fluorescent 2":0x8002,"Fluorescent 3":0x8003,"Shade":0x8006,"Color temperature":0x8007,"Custom 1":0x8008,"Custom 2":0x8009,"Custom 3":0x800A,"Auto White Priority":0x8020,"Auto Ambience Priority":0x8021]),
-            ("colorChrome", .colorChrome, ["Off":1,"Weak":2,"Strong":3]),
-            ("colorChromeBlue", .colorChromeBlue, ["Off":1,"Weak":2,"Strong":3])
-        ]
-        for (key, property, table) in enums {
-            if let value = recipe.parameters[key], let code = table[value.displayText] { set(property,code,key) }
+        for setting in RecipeParameter.cameraEnums {
+            if let value = recipe.parameters[setting.key],
+               let choice = setting.values.first(where: { $0.name == value.displayText }) {
+                set(setting.property, choice.code, setting.key)
+            }
         }
         for (key, property, scale) in [("highlight",FujifilmBankProperty.highlight,10),("shadow",.shadow,10),("color",.color,10),("sharpness",.sharpness,10),("clarity",.clarity,10),("wbShiftRed",.wbShiftRed,1),("wbShiftBlue",.wbShiftBlue,1),("colorTemperature",.kelvin,1)] {
             if let value = recipe.parameters[key], let decimal = Decimal(string: value.displayText, locale: Locale(identifier: "en_US_POSIX")) {
@@ -151,7 +174,7 @@ public enum CameraUploadPlanner {
             throw CameraImportError.invalid("Set D range priority to Off before changing dynamic range or tone curves")
         }
         let simulation = try number(desired[.filmSimulation] ?? bank.values[.filmSimulation], .filmSimulation)
-        if [6,7,8,9,10,12,13,14,15].contains(simulation), let color = desired[.color], color != bank.values[.color] {
+        if RecipeParameter.monochromeCodes.contains(simulation), let color = desired[.color], color != bank.values[.color] {
             throw CameraImportError.invalid("Color cannot be changed with a monochrome film simulation. Leave Color unspecified.")
         }
         // Keep shifts in the plan after mode/Kelvin writes even if their old bytes match.

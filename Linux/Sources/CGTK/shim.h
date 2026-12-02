@@ -114,12 +114,12 @@ static inline void recipe_present(GtkWidget *window) {
 
 typedef gboolean (*RecipeCloseRequested)(GtkWindow *, gpointer);
 
-static inline GtkWidget *recipe_editor(GtkWidget *parent, GtkWidget *content,
-                                      RecipeCloseRequested on_close, gpointer context) {
+static inline GtkWidget *recipe_dialog(GtkWidget *parent, GtkWidget *content, const char *title,
+                                      int width, int height, RecipeCloseRequested on_close, gpointer context) {
     GtkWidget *editor = gtk_window_new();
     GtkWindow *window = GTK_WINDOW(editor);
-    gtk_window_set_title(window, "New recipe");
-    gtk_window_set_default_size(window, 580, 630);
+    gtk_window_set_title(window, title);
+    gtk_window_set_default_size(window, width, height);
     gtk_window_set_transient_for(window, GTK_WINDOW(parent));
     gtk_window_set_modal(window, TRUE);
     gtk_window_set_destroy_with_parent(window, TRUE);

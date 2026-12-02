@@ -93,6 +93,18 @@ final class CameraBankImportTests: XCTestCase {
         } catch {}
         XCTAssertEqual(calls, [.read(.selector)])
     }
+    func testUnknownEnumRemainsRawWithoutInventingAnEditableValue() throws {
+        let snapshot = CameraBankSnapshot(bank: 1, values: [
+            .name: Data([0]), .filmSimulation: data(0xBEEF), .whiteBalance: data(0xBEEF)
+        ], unsupported: [])
+        let recipe = try CameraRecipeDocument.make(identity: identity, banks: [snapshot]).recipes[0]
+        XCTAssertNil(recipe.parameters["filmSimulation"])
+        XCTAssertNil(recipe.parameters["whiteBalance"])
+        let raw = recipe.fields["cameraImport"]?.object?["rawPropertiesLEHex"]?.object
+        XCTAssertEqual(raw?[String(format: "0x%04X", FujifilmBankProperty.filmSimulation.rawValue)], .string("EFBE"))
+        XCTAssertEqual(raw?[String(format: "0x%04X", FujifilmBankProperty.whiteBalance.rawValue)], .string("EFBE"))
+    }
+
     func testRecipeConversionKeepsRawUnknownsHalfStepsAndNREncoding() throws {
         let snapshot = CameraBankSnapshot(bank: 1, values: [.name:Data([0]), .filmSimulation:data(11),
             .highlight:data(UInt16(bitPattern: -15)), .highISONoiseReduction:data(0x8000),
