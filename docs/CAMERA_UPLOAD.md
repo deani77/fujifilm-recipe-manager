@@ -166,3 +166,61 @@ failing connection boundary through the native adapter; a complete sandboxed GUI
 overwrite using the updated binary and disconnect/error regression tests remain
 unverified. Earlier single-session recipe upload/restoration evidence remains as
 recorded above. The app remains experimental.
+
+
+## Shared discovery across downloads and upload sheets — 2–6 December 2026
+
+The 0.3.1 fix gives LibraryModel one CameraConnection shared by downloads and
+separate upload sheets, extending discovery beyond one preview/confirmation pair.
+Each operation still owns a separate exclusive session. Same-camera checks,
+baseline revalidation, verified pre-write snapshots and selector restoration are
+unchanged. Constructing the connection does not start discovery or a session.
+
+Two consecutive downloads and an immediately subsequent upload preview succeeded
+without reconnecting. Recovery snapshots retained all four banks and repeated
+downloads did not create duplicate library entries. An initial zero-device result
+coincided with USB absence, so that result alone is not evidence of the browser
+lifetime fault; the separately reproduced lifecycle failure above remains the
+software evidence. Quit protection and disabled library actions were also checked.
+
+The owner-approved sandboxed name-only C4 GUI upload succeeded on 2 December,
+including cancellation of its overwrite confirmation before the approved write.
+After an owner-reported power cycle, fresh raw readback showed only the planned
+name difference. Testing paused before restoration and resumed on 6 December.
+
+All 55 software tests passed again. A fresh release build with debug symbols
+disabled was staged outside the synced workspace, signed with the existing
+sandbox/USB/user-selected-file entitlements and verified. The prior temporary
+bundle had been removed; the workspace copy did not pass signature verification.
+The fresh validation bundle used the existing isolated validation container.
+
+The restoration preview contained only the original-name change. GUI restoration
+verified values, unrelated banks, original selector restoration and session closure.
+An independent four-bank download found only the C4 name changed from its fresh
+pre-upload snapshot. The complete C4 dictionary matched the original snapshot.
+Pre-existing differences in other banks from the older snapshot were preserved.
+After another owner-reported power cycle, a fresh GUI download confirmed all four
+raw bank dictionaries exactly matched the pre-cycle restored snapshot.
+
+## Bounded mapped-setting GUI test — 6 December 2026
+
+The owner approved a C4 Clarity 0 to -1 test and restoration to 0. The fresh
+preview contained that single setting, with no name change. The sandboxed GUI
+upload succeeded with verified snapshot creation, readback, unrelated-bank
+comparison, original selector restoration and confirmed session closure.
+
+A separate restoration preview read -1 and proposed only Clarity -1 to 0. Its
+pre-upload snapshot independently preserved the test state. Comparing that state
+to the fresh pre-test snapshot found exactly one changed raw property: C4 Clarity
+(0xD1A2). Every other catalogued property in all four banks matched.
+
+The GUI restoration succeeded with the same safeguards. A separate final
+four-bank GUI download confirmed that all 96 catalogued raw properties across
+C1–C4 matched the fresh pre-test baseline exactly, including C4 Clarity 0. The
+isolated library recipe was returned to 0 and incoming conflict replacement was
+cancelled. No power-cycle persistence claim is made for this mapped-setting test.
+
+These tests validate bounded GUI round trips on X-M5 firmware 1.30, not every
+mapping, camera profile or failure path. Native disconnect/error tests remain
+pending; no intentional disconnection during a recipe write was performed. Real
+names, recipes, raw snapshots and identifiers remain private outside Git.

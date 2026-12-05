@@ -14,12 +14,13 @@ final class UploadController: ObservableObject {
     @Published private(set) var status = "Choose a destination and review the camera settings before uploading."
     @Published private(set) var error: String?
     @Published private(set) var snapshotURL: URL?
-    private let camera = CameraUpload()
+    private let camera: CameraUpload
     private let busyChanged: (Bool) -> Void
     private let canBegin: () -> Bool
     private let backups: RecipeBackupStore
-    init(recipe: Recipe, backups: RecipeBackupStore, canBegin: @escaping () -> Bool, busyChanged: @escaping (Bool) -> Void) {
+    init(recipe: Recipe, backups: RecipeBackupStore, connection: CameraConnection, canBegin: @escaping () -> Bool, busyChanged: @escaping (Bool) -> Void) {
         self.recipe = recipe; self.backups = backups; self.canBegin = canBegin; self.busyChanged = busyChanged
+        camera = CameraUpload(connection: connection)
     }
     var ready: Bool { backupReady && stillSlot && (1...4).contains(target) && !busy && canBegin() }
     func invalidatePreview() { prepared = nil; error = nil }
@@ -64,7 +65,7 @@ struct UploadRecipeView: View {
     @State private var confirmWrite = false
     init(recipe: Recipe, library: LibraryModel) {
         self.library = library
-        _upload = StateObject(wrappedValue: UploadController(recipe:recipe, backups: library.backups,
+        _upload = StateObject(wrappedValue: UploadController(recipe:recipe, backups: library.backups, connection: library.cameraConnection,
             canBegin: { library.canEdit },
             busyChanged: { library.isUploading = $0 }))
     }

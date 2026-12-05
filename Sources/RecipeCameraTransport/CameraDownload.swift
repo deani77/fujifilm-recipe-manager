@@ -7,7 +7,7 @@ private struct WireReply { let data: Data; let response: Data }
 @MainActor
 private enum CameraSessionAccess { static var occupied = false }
 
-/// Keep discovery alive across a preview/confirmation pair. Stopping and immediately
+/// Keep discovery alive across application transfers. Stopping and immediately
 /// restarting separate ImageCaptureCore browsers can omit the already-connected camera.
 @MainActor
 final class CameraDiscovery: NSObject, ICDeviceBrowserDelegate {
@@ -37,10 +37,6 @@ final class CameraDiscovery: NSObject, ICDeviceBrowserDelegate {
         }
         callback(.success(cameras[0]))
     }
-    func stop() {
-        deadline?.cancel(); deadline = nil; pending = nil
-        browser.stop(); browser.delegate = nil; cameras = []
-    }
     nonisolated func deviceBrowser(_ browser: ICDeviceBrowser, didAdd device: ICDevice, moreComing: Bool) {
         DispatchQueue.main.async { [self] in
             guard self.browser === browser, let camera = device as? ICCameraDevice, camera.usbVendorID == 0x04CB else { return }
@@ -55,10 +51,17 @@ final class CameraDiscovery: NSObject, ICDeviceBrowserDelegate {
     }
 }
 
+/// Own one discovery browser for the library lifetime, including downloads and
+/// separate upload sheets. Constructing this does not start discovery or a session.
+@MainActor
+public final class CameraConnection {
+    fileprivate let discovery = CameraDiscovery()
+    public init() {}
+}
+
 @MainActor
 final class CameraSession<Output>: NSObject, ICDeviceDelegate {
     private let discovery: CameraDiscovery
-    private let ownsDiscovery: Bool
     private let completion: @MainActor (Result<Output, Error>) -> Void
     private let operation: @MainActor (CameraIdentity, String, @escaping (CameraTransferCommand) async throws -> Data) async throws -> Output
     private var camera: ICCameraDevice?
@@ -70,9 +73,8 @@ final class CameraSession<Output>: NSObject, ICDeviceDelegate {
     private var closing = false
     private var finished = false
     private var ownsAccess = false
-    init(discovery: CameraDiscovery? = nil, operation: @escaping @MainActor (CameraIdentity, String, @escaping (CameraTransferCommand) async throws -> Data) async throws -> Output, completion: @escaping @MainActor (Result<Output, Error>) -> Void) {
-        self.discovery = discovery ?? CameraDiscovery()
-        self.ownsDiscovery = discovery == nil
+    init(discovery: CameraDiscovery, operation: @escaping @MainActor (CameraIdentity, String, @escaping (CameraTransferCommand) async throws -> Data) async throws -> Output, completion: @escaping @MainActor (Result<Output, Error>) -> Void) {
+        self.discovery = discovery
         self.operation = operation
         self.completion = completion
         super.init()
@@ -177,7 +179,6 @@ final class CameraSession<Output>: NSObject, ICDeviceDelegate {
         guard !finished else { return }
         finished = true; usable = false; generation = UUID()
         deadline?.cancel(); deadline = nil
-        if ownsDiscovery { discovery.stop() }
         camera?.delegate = nil; camera = nil
         if ownsAccess { CameraSessionAccess.occupied = false; ownsAccess = false }
         completion(result)
@@ -202,8 +203,10 @@ final class CameraSession<Output>: NSObject, ICDeviceDelegate {
 @MainActor
 public final class CameraDownload {
     private let session: CameraSession<RecipeDocument>
-    public init(completion: @escaping @MainActor (Result<RecipeDocument, Error>) -> Void) {
-        session = CameraSession(operation: { identity, _, exchange in
+    public init(connection: CameraConnection? = nil,
+                completion: @escaping @MainActor (Result<RecipeDocument, Error>) -> Void) {
+        let connection = connection ?? CameraConnection()
+        session = CameraSession(discovery: connection.discovery, operation: { identity, _, exchange in
             let banks = try await CameraBankReader.read(identity: identity) { try await exchange(.bank($0)) }
             return try CameraRecipeDocument.make(identity: identity, banks: banks)
         }, completion: completion)
@@ -219,10 +222,12 @@ public struct PreparedCameraUpload {
 /// Each preview and confirmed upload owns and closes its own exclusive session.
 @MainActor
 public final class CameraUpload {
-    private let discovery = CameraDiscovery()
+    private let discovery: CameraDiscovery
     private var previewSession: CameraSession<PreparedCameraUpload>?
     private var uploadSession: CameraSession<Bool>?
-    public init() {}
+    public init(connection: CameraConnection? = nil) {
+        discovery = (connection ?? CameraConnection()).discovery
+    }
 
     public func preview(recipe: Recipe, target: UInt16,
                         completion: @escaping @MainActor (Result<PreparedCameraUpload, Error>) -> Void) {
