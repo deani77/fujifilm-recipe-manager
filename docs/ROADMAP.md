@@ -10,9 +10,9 @@ The owner's current core requirements and implementation status are recorded in 
 - Shared X-M5 setting dropdowns, new-recipe compatibility checks and an offline Linux preview.
 - Backup browsing and an explicit model/firmware transfer gate with a manufacturer-linked processor-family target catalogue.
 
-## Deferred hardware validation
+## Hardware validation and remaining checks
 
-The owner deferred camera testing. Complete the updated macOS GUI upload flow and transport disconnect/error regression tests when testing resumes. Do not connect, change selectors, write recipes, or claim physical compatibility from offline tests alone.
+The owner resumed camera testing. Sandboxed GUI name-only upload and restoration passed; restored-name power-cycle persistence passed with fresh readback. A bounded Clarity GUI upload/restoration passed with independent four-bank baseline equality. Transport disconnect/error regression tests remain pending. Further writes require review of their concrete preview. Do not claim physical compatibility from offline tests alone.
 
 ## Remaining product work
 

@@ -17,6 +17,7 @@ final class LibraryModel: ObservableObject {
     var isBusy: Bool { isDownloading || isUploading || isReviewing }
     var canEdit: Bool { canSave && !isBusy }
     var backups: RecipeBackupStore { RecipeBackupStore(root: repository.url.deletingLastPathComponent()) }
+    let cameraConnection = CameraConnection()
     private var cameraDownload: CameraDownload?
     let repository: LibraryRepository
     init() {
@@ -82,7 +83,7 @@ final class LibraryModel: ObservableObject {
         guard canEdit else { return }
         isDownloading = true
         notice = "Downloading C1–C4…"
-        let download = CameraDownload { [weak self] result in
+        let download = CameraDownload(connection: cameraConnection) { [weak self] result in
             guard let self else { return }
             self.cameraDownload = nil
             self.isDownloading = false
