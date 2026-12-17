@@ -29,9 +29,7 @@ struct RecipeEditor: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Edit recipe").font(.title2).bold()
-            Text("Library values only · saving does not change the camera")
-                .font(.caption).foregroundStyle(.secondary)
+            RecipeHeading(title: "Edit recipe", subtitle: "Library values only · saving does not change the camera", symbol: "slider.horizontal.3")
             Form {
                 Section("Details") {
                     TextField("Name", text: $name)
@@ -51,7 +49,7 @@ struct RecipeEditor: View {
                     if issues.isEmpty {
                         Text("Entered values pass local checks. The chosen camera slot is checked during the upload preview.")
                     } else {
-                        ForEach(issues, id: \.self) { Text($0).foregroundStyle(.orange) }
+                        ForEach(issues, id: \.self) { Text($0).foregroundStyle(RecipeTheme.warning) }
                         if !RecipeParameter.inactiveUploadKeys(values: values).isEmpty {
                             Button("Clear inactive settings") {
                                 for key in RecipeParameter.inactiveUploadKeys(values: values) { values[key] = "" }
@@ -61,15 +59,18 @@ struct RecipeEditor: View {
                     }
                 }
             }.formStyle(.grouped)
-            if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+                .scrollContentBackground(.hidden)
+                .background(RecipeTheme.panel, in: RoundedRectangle(cornerRadius: 12))
+            if let error { Text(error).foregroundStyle(RecipeTheme.error).textSelection(.enabled) }
             HStack {
-                Text("Unknown imported fields are preserved.").font(.caption).foregroundStyle(.secondary)
+                Text("Unknown imported fields are preserved.").font(.caption).foregroundStyle(RecipeTheme.muted)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save recipe") { save() }.keyboardShortcut(.defaultAction)
+                    .buttonStyle(RecipePrimaryButtonStyle())
                     .disabled(isNew && !issues.isEmpty)
             }
-        }.padding(20).frame(width: 660, height: 700)
+        }.padding(20).frame(width: 680, height: 740).recipeSurface()
     }
     @ViewBuilder
     private func settingField(_ spec: RecipeParameter) -> some View {
