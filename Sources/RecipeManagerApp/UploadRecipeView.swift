@@ -71,24 +71,25 @@ struct UploadRecipeView: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:16) {
-            Text("Upload to camera").font(.title2).bold()
-            Text(upload.recipe.name).font(.headline)
+            RecipeHeading(title: "Upload to camera", subtitle: upload.recipe.name, symbol: "arrow.up.to.line")
             Text("Experimental · X-M5 firmware 1.30. Shared writer and session handoff tested; full app upload remains experimental.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(RecipeTheme.muted)
             Picker("Destination",selection:$upload.target) {
                 Text("Choose slot…").tag(UInt16(0))
                 ForEach(1...4,id:\.self) { slot in Text("C\(slot)").tag(UInt16(slot)) }
             }.disabled(upload.busy)
                 .onChange(of:upload.target) { upload.stillSlot = false; upload.invalidatePreview() }
             Toggle("I have an untouched official settings backup for this camera and know how to restore it.",isOn:$upload.backupReady)
+                .tint(RecipeTheme.teal)
                 .disabled(upload.busy)
             Toggle("I checked that the destination is a JPEG still-photo slot and may be overwritten.",isOn:$upload.stillSlot)
+                .tint(RecipeTheme.teal)
                 .disabled(upload.busy)
             Text("The app temporarily selects edit banks. It saves a local property snapshot before writing, stops on errors, and does not automatically roll back a partial upload.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(RecipeTheme.muted)
             Text("Custom white-balance calibration is not transferred. A recipe snapshot is not a full camera backup.")
-                .font(.caption).foregroundStyle(.secondary)
-            Button("Read destination preview") { upload.preview() }.disabled(!upload.ready)
+                .font(.caption).foregroundStyle(RecipeTheme.muted)
+            Button("Read destination preview") { upload.preview() }.buttonStyle(RecipePrimaryButtonStyle()).disabled(!upload.ready)
             if let prepared = upload.prepared {
                 Text("C\(prepared.preview.target): \(prepared.preview.existingName.isEmpty ? "Unnamed" : prepared.preview.existingName) → \(prepared.preview.incomingName)")
                     .font(.headline)
@@ -102,11 +103,11 @@ struct UploadRecipeView: View {
                 }.frame(minHeight:100,maxHeight:240)
                 if prepared.preview.changes.contains(where: { $0.property == .grain && $0.after.hasPrefix("Off") }) {
                     Text("To preserve grain size while turning grain Off, the camera briefly receives Weak/Small or Strong/Large, then Off.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(RecipeTheme.muted)
                 }
             }
             Text(upload.status).font(.callout).textSelection(.enabled)
-            if let error = upload.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            if let error = upload.error { Text(error).foregroundStyle(RecipeTheme.error).textSelection(.enabled) }
             if let snapshot = upload.snapshotURL {
                 Button("Show saved snapshot") { NSWorkspace.shared.activateFileViewerSelecting([snapshot]) }
             }
@@ -115,7 +116,7 @@ struct UploadRecipeView: View {
                 Spacer()
                 Button("Done") { dismiss() }.disabled(upload.busy)
                 Button(upload.target == 0 ? "Upload to camera" : "Upload to C\(upload.target)") { confirmWrite = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(RecipePrimaryButtonStyle())
                     .disabled(!upload.ready || upload.prepared == nil || upload.prepared?.preview.changes.isEmpty == true)
                     .confirmationDialog("Overwrite C\(upload.target) with \(upload.recipe.name)?",isPresented:$confirmWrite,titleVisibility:.visible) {
                         Button("Overwrite C\(upload.target)",role:.destructive) { upload.upload() }
@@ -123,7 +124,7 @@ struct UploadRecipeView: View {
                         Text("This changes the camera's stored recipe name and listed settings. Keep the camera powered on and connected until the result is shown.")
                     }
             }
-        }.padding(24).frame(width:700)
+        }.padding(24).frame(width:740).recipeSurface()
             .interactiveDismissDisabled(upload.busy)
     }
 }

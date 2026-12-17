@@ -6,17 +6,18 @@ struct InspectorView: View {
     @State private var backupConfirmed = false
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Label("Camera inspector", systemImage: "camera").font(.title2).bold()
-            Text("Experimental · identity only").font(.headline).foregroundStyle(.orange)
+            RecipeHeading(title: "Camera inspector", subtitle: "USB identity and firmware", symbol: "camera")
+            Text("Experimental · identity only").font(.headline).foregroundStyle(RecipeTheme.warning)
             Text("This inspector can discover local Fujifilm USB cameras and request model and firmware. It cannot read C1–C4 recipes, select a bank, upload settings or restore backups.")
             Text("Before testing: keep an untouched official settings backup, close other camera apps and confirm the camera is already in the intended USB mode. This app does not change that mode.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(RecipeTheme.muted)
             Toggle("I have an official backup and am ready for read-only inspection", isOn: $backupConfirmed)
+                .tint(RecipeTheme.teal)
                 .disabled(inspector.scanning || inspector.busy)
             HStack {
                 Button(inspector.scanning ? "Stop scanning" : "Scan USB cameras") {
                     if inspector.scanning { inspector.stop() } else { inspector.start() }
-                }.disabled(!backupConfirmed || inspector.busy)
+                }.buttonStyle(RecipePrimaryButtonStyle()).disabled(!backupConfirmed || inspector.busy)
                 Spacer()
                 Button("Done") { inspector.stop(); dismiss() }.keyboardShortcut(.cancelAction)
             }
@@ -30,7 +31,7 @@ struct InspectorView: View {
             }
             if inspector.scanning && inspector.cameras.isEmpty {
                 Text("No Fujifilm camera is visible yet. This does not establish whether X-M5 recipe access is supported.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(RecipeTheme.muted)
             }
             if let identity = inspector.identity {
                 Divider()
@@ -38,10 +39,10 @@ struct InspectorView: View {
                 LabeledContent("Model", value: identity.model)
                 LabeledContent("Firmware", value: identity.firmware)
                 LabeledContent("Advertised properties", value: String(identity.advertisedPropertyCount))
-                Text("No compatibility conclusion is drawn from these values.").font(.caption).foregroundStyle(.secondary)
+                Text("No compatibility conclusion is drawn from these values.").font(.caption).foregroundStyle(RecipeTheme.muted)
             }
             Spacer(minLength: 0)
-        }.padding(24).frame(width: 650, height: 560)
+        }.padding(24).frame(width: 690, height: 600).recipeSurface()
             .onDisappear { inspector.stop() }
     }
 }
