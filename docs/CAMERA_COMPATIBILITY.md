@@ -1,10 +1,10 @@
 # Camera compatibility
 
-Reviewed 1 December 2026. X-Processor 5 is a product-family criterion, not proof of equal USB commands, slot layouts or recipe fields. The app enables transfers only through an explicit model/firmware profile. CameraBankReader checks it before reading or changing a selector.
+Processor catalogue reviewed 1 December 2026; validation status reconciled against the later records in CAMERA_UPLOAD.md. X-Processor 5 is a product-family criterion, not proof of equal USB commands, slot layouts or recipe fields. The app enables transfers only through an explicit model/firmware profile. CameraBankReader checks it before reading or changing a selector.
 
 ## Enabled transfer profile
 
-**X-M5 firmware 1.30, C1–C4.** Download was hardware-tested. Bounded upload/restoration through a development utility and identity-only session handoff were tested; the complete updated sandboxed GUI upload remains unverified. Existing CAMERA_IMPORT_VALIDATION.md and CAMERA_UPLOAD.md retain the actual validation record. No broader firmware range is inferred.
+**X-M5 firmware 1.30, C1–C4.** Download was hardware-tested. Bounded sandboxed GUI name-only upload/restoration, restored-name power-cycle persistence, and a Clarity upload/restoration passed on 6 December. These results do not validate every setting, failure path or full-camera backup restore; native disconnect/error tests remain pending. Existing CAMERA_IMPORT_VALIDATION.md and CAMERA_UPLOAD.md retain the actual validation record. No broader firmware range is inferred.
 
 ## Processor-family targets
 
@@ -36,4 +36,4 @@ This is a dated, researched catalogue, not a promise that future models or every
 4. When the owner resumes camera testing, validate download/restoration first with an untouched official backup and agreed recovery route. Obtain the destination-specific approval needed for any physical overwrite test, with a verified local snapshot and readback.
 5. Record supported firmware and actual test evidence. Full GUI upload support requires the GUI path to pass, not just a shared utility.
 
-Hardware testing remains deferred at the owner's request. No profile is enabled merely because a camera appears in the catalogue.
+Additional-model hardware validation and native disconnect/error testing remain pending. Future camera actions require their own agreed scope and backup readiness. No profile is enabled merely because a camera appears in the catalogue.
