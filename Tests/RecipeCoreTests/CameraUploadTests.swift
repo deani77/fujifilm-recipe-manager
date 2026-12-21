@@ -226,6 +226,63 @@ final class CameraUploadTests: XCTestCase {
         XCTAssertEqual(camera.selector,2)
     }
 
+    func testReadbackErrorStopsWritesAndReportsSelectorRecoveryAccurately() async throws {
+        for refuseRestoration in [false, true] {
+            let camera = SimulatedCamera()
+            let baseline = camera.snapshots
+            let preview = try CameraUploadPlanner.prepare(recipe: recipe(["sharpness": .number(2)]), target: 4, baseline: baseline)
+            var saved = false
+            var injected = false
+            do {
+                try await CameraBankWriter.upload(preview, identity: identity, saveBaseline: { banks in
+                    XCTAssertEqual(banks, baseline); saved = true
+                }) { command in
+                    if case .write = command { XCTAssertTrue(saved) }
+                    if !injected, !camera.recipeWrites.isEmpty, command == .bank(.read(.name)) {
+                        injected = true
+                        if refuseRestoration { camera.ignoreTargetSelect = 2 }
+                        throw CameraImportError.invalid("Synthetic property read failure")
+                    }
+                    return try camera.exchange(command)
+                }
+                XCTFail("Expected readback failure")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains("Synthetic property read failure"))
+                XCTAssertTrue(error.localizedDescription.contains(refuseRestoration ? "restoration UNCONFIRMED" : "original selector restored"))
+            }
+            XCTAssertTrue(injected)
+            XCTAssertEqual(camera.recipeWrites.count, 1)
+            XCTAssertEqual(camera.recipeWrites.first?.0, 4)
+            XCTAssertEqual(camera.selector, refuseRestoration ? 4 : 2)
+            XCTAssertEqual(camera.banks[4]?[.sharpness], baseline[3].values[.sharpness])
+            for slot: UInt16 in 1...3 { XCTAssertEqual(camera.banks[slot], baseline[Int(slot - 1)].values) }
+        }
+    }
+
+    func testDisconnectBeforeImmediateReadbackSendsNoFurtherCommands() async throws {
+        let camera = SimulatedCamera()
+        let baseline = camera.snapshots
+        let preview = try CameraUploadPlanner.prepare(recipe: recipe(["clarity": .number(-1)]), target: 4, baseline: baseline)
+        var saved = false
+        do {
+            try await CameraBankWriter.upload(preview, identity: identity, saveBaseline: { banks in
+                XCTAssertEqual(banks, baseline); saved = true
+            }) { command in
+                if case .write = command { XCTAssertTrue(saved) }
+                let result = try camera.exchange(command)
+                if case .write = command { camera.usable = false }
+                return result
+            }
+            XCTFail("Expected unconfirmed selector restoration")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("restoration UNCONFIRMED")) }
+        XCTAssertEqual(camera.recipeWrites.count, 1)
+        XCTAssertEqual(camera.rejectedAfterInvalidation, 2)
+        XCTAssertEqual(camera.submitted.last, .write(camera.recipeWrites[0].1))
+        XCTAssertEqual(camera.selector, 4)
+        XCTAssertEqual(camera.banks[4]?[.clarity], baseline[3].values[.clarity])
+        for slot: UInt16 in 1...3 { XCTAssertEqual(camera.banks[slot], baseline[Int(slot - 1)].values) }
+    }
+
     func testInvalidatedTransportCannotRetryOrRestoreAfterTimedOutWrite() async throws {
         let camera = SimulatedCamera(); camera.timeoutProperty = .name
         let preview = try CameraUploadPlanner.prepare(recipe:recipe(["sharpness":.number(2)]),target:3,baseline:camera.snapshots)
