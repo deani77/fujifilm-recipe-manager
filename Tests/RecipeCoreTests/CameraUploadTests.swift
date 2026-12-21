@@ -79,6 +79,45 @@ final class CameraUploadTests: XCTestCase {
         XCTAssertEqual(command.outData,SimulatedCamera.name("New Look"))
     }
 
+    func testEveryDestinationAndOriginalSelectorRoundTripPreservesAllBanks() async throws {
+        for original: UInt16 in 1...4 {
+            for target: UInt16 in 1...4 {
+                let camera = SimulatedCamera()
+                camera.selector = original
+                // Distinct values expose accidental copying between banks.
+                for slot: UInt16 in 1...4 { camera.banks[slot]![.clarity] = SimulatedCamera.word((slot - 1) * 10) }
+                let baseline = camera.snapshots
+                var saves = 0
+                let incoming = recipe(["clarity": .number(-1)])
+                let preview = try CameraUploadPlanner.prepare(recipe: incoming, target: target, baseline: baseline)
+                try await CameraBankWriter.upload(preview, identity: identity, saveBaseline: { banks in
+                    XCTAssertEqual(banks, baseline); saves += 1
+                }) { try camera.exchange($0) }
+                XCTAssertEqual(camera.selector, original)
+                XCTAssertEqual(try FujifilmPropertyValue.decode(camera.banks[target]![.name]!, for: .name), .name("New Look"))
+                XCTAssertEqual(camera.recipeWrites.count, 2)
+                XCTAssertTrue(camera.recipeWrites.allSatisfy { $0.0 == target })
+                XCTAssertEqual(camera.banks[target]?[.clarity], SimulatedCamera.word(UInt16(bitPattern: -10)))
+                for slot: UInt16 in 1...4 where slot != target {
+                    XCTAssertEqual(camera.banks[slot], baseline[Int(slot - 1)].values)
+                }
+
+                let testState = camera.snapshots
+                var restoration = recipe(["clarity": .number(Decimal(target - 1))])
+                restoration.name = "Old C\(target)"
+                let restore = try CameraUploadPlanner.prepare(recipe: restoration, target: target, baseline: testState)
+                try await CameraBankWriter.upload(restore, identity: identity, saveBaseline: { banks in
+                    XCTAssertEqual(banks, testState); saves += 1
+                }) { try camera.exchange($0) }
+                XCTAssertEqual(camera.recipeWrites.count, 4)
+                XCTAssertEqual(saves, 2)
+                XCTAssertEqual(camera.selector, original)
+                XCTAssertTrue(camera.recipeWrites.allSatisfy { $0.0 == target })
+                XCTAssertEqual(camera.snapshots, baseline, "Round trip target C\(target), original C\(original)")
+            }
+        }
+    }
+
     func testEnumSettingsPreserveWireValuesAcrossUploadAndDownload() async throws {
         let camera = SimulatedCamera()
         let parameters: [String: JSONValue] = [
