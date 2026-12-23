@@ -69,7 +69,7 @@ Color under a monochrome simulation is rejected. These conservative limits preve
 silent omission and speculative temporary-mode writes. ISO/file-format refusal can
 still occur and must be reported as a possible partial upload.
 
-## Software validation and next hardware gate
+## Historical software validation and initial hardware gate — 30 November 2026
 
 Synthetic tests cover name bounds, rejected parameters/slots, dependency conflicts,
 selected-slot targeting, signed and NR encoding, grain normalization, WB/Kelvin order,
@@ -82,10 +82,10 @@ picker, and selected C4 without discovery. Backup/recovery and still-slot boxes 
 unchecked; preview and upload remained disabled. The preview app was closed afterward.
 No camera browser, session or command was started during that isolated UI check. The UI showed no
 clipping in the inspected idle sheet. The before/after table, overwrite confirmation
-and busy states still need a controlled hardware or transport-injected UI test.
+and busy states still needed a controlled hardware or transport-injected UI test at that stage.
 
-Before the first hardware test, follow [SAFETY.md](SAFETY.md): select one expendable
-JPEG still bank, establish backup applicability and the official recovery procedure,
+The initial hardware test was subject to [SAFETY.md](SAFETY.md): select one
+expendable JPEG still bank, establish backup applicability and the official recovery procedure,
 record assignments/dial/auto-update/ISO states, and review the exact change. Start
 with one mapped change, not a full recipe. Compare camera menus, all four banks and
 unrelated settings, then verify persistence after an owner-controlled power cycle.
@@ -138,8 +138,9 @@ All real recipes, names, snapshots, captures and identifiers remain private outs
 Git. No automatic rollback or failure/disconnect experiment was performed on the
 camera. Catalog equality does not establish equality of dormant per-WB-mode shifts,
 WB calibration, still/movie assignment, ISO, file format, or unexposed configuration.
-The full sandboxed two-session app upload/overwrite flow is not validated; its
-rediscovery failure must be fixed and retested separately. Do not describe the
+At the end of this historical test, the full sandboxed two-session app
+upload/overwrite flow was not validated because of the rediscovery failure.
+The fix and subsequent bounded GUI validation are recorded below. Do not describe the
 single-session utility result as an end-to-end app upload success. The UI remains
 experimental and native transport error paths still need hardware regression tests.
 
@@ -162,9 +163,9 @@ settings automatically. Browser cleanup happens when the coordinator is released
 The fixed native diagnostic completed both consecutive identity-only sessions and
 confirmed session closure. No selector or recipe property was written during this
 investigation. All 36 existing XCTest cases passed. This verifies the previously
-failing connection boundary through the native adapter; a complete sandboxed GUI
-overwrite using the updated binary and disconnect/error regression tests remain
-unverified. Earlier single-session recipe upload/restoration evidence remains as
+failing connection boundary through the native adapter. At that stage a complete
+sandboxed GUI overwrite using the updated binary and disconnect/error regression
+tests were still unverified; see the later bounded GUI validation below. Earlier single-session recipe upload/restoration evidence remains as
 recorded above. The app remains experimental.
 
 
@@ -222,5 +223,7 @@ cancelled. No power-cycle persistence claim is made for this mapped-setting test
 
 These tests validate bounded GUI round trips on X-M5 firmware 1.30, not every
 mapping, camera profile or failure path. Native disconnect/error tests remain
-pending; no intentional disconnection during a recipe write was performed. Real
+pending; no intentional disconnection during a recipe write was performed.
+Further physical writes require a fresh exact preview, untouched official backup
+and separate owner approval. Whole-camera backup restoration remains unverified. Real
 names, recipes, raw snapshots and identifiers remain private outside Git.

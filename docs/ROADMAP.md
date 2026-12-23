@@ -12,7 +12,7 @@ The owner's current core requirements and implementation status are recorded in 
 
 ## Hardware validation and remaining checks
 
-The owner resumed camera testing. Sandboxed GUI name-only upload and restoration passed; restored-name power-cycle persistence passed with fresh readback. A bounded Clarity GUI upload/restoration passed with independent four-bank baseline equality. Transport disconnect/error regression tests remain pending. Further writes require review of their concrete preview. Do not claim physical compatibility from offline tests alone.
+The owner resumed camera testing. Sandboxed GUI name-only upload and restoration passed; restored-name power-cycle persistence passed with fresh readback. A bounded Clarity GUI upload/restoration passed with independent four-bank baseline equality. Native USB disconnect/error validation remains pending. Additional simulated failure-recovery tests are recorded separately in [FEATURE_COVERAGE.md](FEATURE_COVERAGE.md); they do not establish physical USB behaviour. Further writes require review of their concrete preview and explicit owner approval. Do not claim physical compatibility from offline tests alone.
 
 ## Remaining product work
 

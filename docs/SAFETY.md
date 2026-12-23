@@ -29,13 +29,13 @@ When recovery is authorized, restore from the original unedited backup through t
 
 Camera backups, raw dumps, photos, serials and local recipes stay outside source control. `.gitignore` provides local-data/backups/captures exclusions and common camera-file exclusions; it is not a substitute for reviewing staged files. Only synthetic, redacted fixtures may be committed later. The app must remain functional offline and must not upload diagnostics automatically.
 
-## Phase 2 status
+## Historical Phase 2 status (before owner-led hardware tests)
 
 The owner approved software development but deferred camera testing until an official backup exists. The identity inspector is implemented and compiled; no discovery or USB session was executed. Opening its sheet does not start discovery. Its only raw command is GetDeviceInfo with no data-out payload; it cannot select banks or write settings. No camera-backup archive or restore feature is included.
 
 ## Owner-led import — 27 November 2026
 
-The owner confirmed an untouched official backup and authorized trying camera-to-app recipe retrieval, including the explained selector changes. The manual utility read C1–C4 and restored the original selector with read-back verification. No recipe-setting or backup restoration test was authorized or performed. This supersedes the earlier deferred status for this bounded import only. See CAMERA_IMPORT_VALIDATION.md; sending recipes to the camera remains outside the implemented scope.
+The owner confirmed an untouched official backup and authorized trying camera-to-app recipe retrieval, including the explained selector changes. The manual utility read C1–C4 and restored the original selector with read-back verification. No recipe-setting or backup restoration test was authorized or performed. This supersedes the earlier deferred status for this bounded import only. See CAMERA_IMPORT_VALIDATION.md; sending recipes to the camera was outside the implemented scope at that point.
 
 ## Upload development — 30 November 2026
 
@@ -43,15 +43,25 @@ The owner authorized implementing the chosen-slot upload flow, then explicitly
 deferred hardware testing. Software now includes a separately gated experimental
 writer and simulated-camera tests. This is permission to develop and inspect idle
 UI, not to run a preview, overwrite any real slot, restore a backup, or claim tested
-write compatibility. The first hardware test must still satisfy the state-changing
-test gate above. See [CAMERA_UPLOAD.md](CAMERA_UPLOAD.md) for implementation limits.
+write compatibility. The initial hardware test was subject to the state-changing
+test gate above; that gate continues to apply to future tests. See [CAMERA_UPLOAD.md](CAMERA_UPLOAD.md) for implementation limits.
 
 ## Owner-authorized C4 writes — 30 November / 1 December 2026
 
 The owner later resumed testing, confirmed backup/recovery and an expendable JPEG
 still C4, approved the exact name-only change and then the full recipe diff. The
 shared writer passed name-only, replacement and owner-requested original-recipe
-restoration tests through a single-session utility. The app's separate-session
-discovery failure remains unresolved. See CAMERA_UPLOAD.md for observed readback,
+restoration tests through a single-session utility. At the time of those tests,
+the app's separate-session discovery failure was unresolved. Its fix and later bounded GUI validation are recorded in
+[CAMERA_UPLOAD.md](CAMERA_UPLOAD.md). See that record for observed readback,
 owner-reported persistence, restored catalog equality and evidence limits. These
 authorizations do not permit arbitrary future writes or official backup restores.
+
+## Later bounded GUI validation — 2–6 December 2026
+
+Shared discovery was fixed and repeated GUI downloads, name-only upload and
+restoration, restored-name persistence after an owner-reported power cycle, and
+Clarity upload/restoration with immediate four-bank readback all passed on X-M5
+firmware 1.30. Native USB disconnect/error paths and official whole-camera backup
+restoration remain unverified. Each future state-changing test still requires
+its own exact preview, backup readiness and explicit owner approval.
