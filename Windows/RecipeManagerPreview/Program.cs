@@ -108,19 +108,36 @@ internal sealed class PreviewWindow : Window
         var tools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         var mode=Card(Text("OFFLINE DRAFT",11,Teal,true),new Thickness(10,7,10,7),Canvas,8);
         mode.Margin=new Thickness(0,0,13,0);tools.Children.Add(mode);
+        var fileActions=new StackPanel{Orientation=Orientation.Horizontal};
+        var fileGroup=new StackPanel{Margin=new Thickness(0,0,18,0)};
+        fileGroup.Children.Add(Text("RECIPE FILES",10,Muted,true));
+        fileGroup.Children.Add(fileActions);tools.Children.Add(fileGroup);
+        var libraryActions=new StackPanel{Orientation=Orientation.Horizontal};
+        var libraryGroup=new StackPanel();
+        libraryGroup.Children.Add(Text("MY LIBRARY",10,Muted,true));
+        libraryGroup.Children.Add(libraryActions);tools.Children.Add(libraryGroup);
         var open=Action("_Open JSON");
         AutomationProperties.SetName(open,"Open recipe library");
-                open.Click+=async (_,_)=>await Open();tools.Children.Add(open);
+                open.Click+=async (_,_)=>await Open();fileActions.Children.Add(open);
         var fresh=Action("_New");
-        fresh.Click+=async (_,_)=>await NewDocument();tools.Children.Add(fresh);
+        fresh.Click+=async (_,_)=>await NewDocument();fileActions.Children.Insert(0,fresh);
         var import=Action("_Import");
-        import.Click+=async (_,_)=>await Import();tools.Children.Add(import);
+        import.Click+=async (_,_)=>await Import();fileActions.Children.Add(import);
         var save=Action("_Save copy",true);
-                save.Click+=async (_,_)=>await SaveCopy();tools.Children.Add(save);
-        var local=Action("My library");
-        local.Click+=async (_,_)=>await OpenLocal();tools.Children.Add(local);
+                save.Click+=async (_,_)=>await SaveCopy();fileActions.Children.Add(save);
+        var local=Action("Open library");
+        local.Click+=async (_,_)=>await OpenLocal();libraryActions.Children.Add(local);
         saveLocalButton=Action("Save library",true);
-        saveLocalButton.IsEnabled=false;saveLocalButton.Click+=async (_,_)=>await SaveLocal();tools.Children.Add(saveLocalButton);
+        saveLocalButton.IsEnabled=false;saveLocalButton.Click+=async (_,_)=>await SaveLocal();libraryActions.Children.Add(saveLocalButton);
+        open.ToolTip="Open an existing recipe JSON file.";
+        fresh.ToolTip="Create a new empty recipe draft.";
+        import.ToolTip="Add recipes from another JSON file to the current draft.";
+        save.ToolTip="Export to a new JSON file without overwriting existing files.";
+        local.ToolTip="Open your private local recipe library.";
+        saveLocalButton.ToolTip="Save the current draft into your private library.";
+        foreach(var group in new[]{fileActions,libraryActions})
+            for(int index=0;index<group.Children.Count;index++)
+                if(group.Children[index] is Button button)button.Margin=new Thickness(index==0?0:6,4,0,0);
         Grid.SetColumn(tools,2);header.Children.Add(tools);
         var top=new Border{Background=Surface,BorderBrush=Stroke,BorderThickness=new Thickness(0,0,0,1),Child=header};
         DockPanel.SetDock(top,Dock.Top);outer.Children.Add(top);
@@ -137,6 +154,7 @@ internal sealed class PreviewWindow : Window
         sidebarHeader.Children.Add(Text("Recipes",23,Ink,true));
         restoreButton=Action("Restore backup");restoreButton.IsEnabled=false;restoreButton.Click+=async (_,_)=>await RestoreBackup();sidebarHeader.Children.Add(restoreButton);
         var download=Action("Download C1–C4");
+        download.Margin=new Thickness(0,8,0,0);
         download.Click+=async (_,_)=>await DownloadCamera();
         sidebarHeader.Children.Add(download);
         var hint=Text("Find by name, author or setting",12,Muted);hint.Margin=new Thickness(0,4,0,8);sidebarHeader.Children.Add(hint);
@@ -170,7 +188,7 @@ internal sealed class PreviewWindow : Window
                       </Border>
                       <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="@hover@"/></Trigger>
-                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="row" Property="Background" Value="@light@"/><Setter Property="Foreground" Value="@dark@"/><Setter TargetName="row" Property="BorderBrush" Value="@dark@"/></Trigger>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="row" Property="Background" Value="@selection@"/><Setter Property="Foreground" Value="@dark@"/><Setter TargetName="row" Property="BorderBrush" Value="@dark@"/></Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="row" Property="BorderBrush" Value="@main@"/><Setter TargetName="row" Property="BorderThickness" Value="2"/></Trigger>
                       </ControlTemplate.Triggers>
                     </ControlTemplate>

@@ -18,11 +18,12 @@ internal static class WindowsPalette
     internal const string Row="#EFF6F8";
     internal const string Hover="#DBEAF0";
 
+    internal const string Selection = Accent;
     internal static string ButtonFill(bool primary) => primary ? Accent : Light;
 
     internal static string Apply(string xaml) => xaml
         .Replace("@main@",Main).Replace("@accent@",Accent)
-        .Replace("@light@",Light).Replace("@dark@",Dark)
+        .Replace("@selection@",Selection).Replace("@light@",Light).Replace("@dark@",Dark)
         .Replace("@text@",Text).Replace("@border@",Border)
         .Replace("@row@",Row).Replace("@hover@",Hover);
 }
