@@ -37,3 +37,23 @@ and parsing. No raw input is printed to errors or logs.
    preview, owner confirmation, baseline revalidation, readback and session closure.
 
 Mac and Linux targets are unchanged. This is a preview, not a full Windows port.
+
+## Approved Windows visual redesign (24 December 2026)
+
+The native Windows preview uses the existing shared app artwork, with its
+light palette and all 18 X-M5 display labels generated from RecipeTheme.swift
+and RecipeParameter.swift. Run the sync script after changes to the shared
+presentation sources; run it with -Check to detect drift. The Mac layout is
+the visual benchmark; the Windows frontend uses standard Windows window
+chrome, resizable sidebar, search, aligned setting rows and expandable source
+JSON. Ctrl+O opens a library and Ctrl+F focuses search. The sample fixture
+under Windows/Fixtures is explicitly synthetic, not recommended recipe data.
+
+Release build succeeded without compiler warnings/errors; all 14 existing
+preview fixture checks passed, and the demo fixture bytes were unchanged.
+The user viewed the running app and confirmed the redesign is better and
+comparable to the Mac version. Interactive keyboard, resize and search UI
+acceptance tests remain to be performed; screen-automation permission was
+not granted. Core Swift tests passed separately (58/58). The preview remains
+read-only; local storage, editing, USB device integration, and Codex final
+review are later gates.

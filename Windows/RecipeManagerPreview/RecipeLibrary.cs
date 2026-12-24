@@ -6,6 +6,7 @@ namespace FujifilmRecipeManager.WindowsPreview;
 // Read-only compatibility preview. RecipeCore remains authoritative for mutation.
 internal sealed record RecipeEntry(Guid Id, string Name, string Author, JsonElement Parameters, JsonElement Raw)
 {
+    public string Simulation => Parameters.TryGetProperty("filmSimulation", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "Film simulation unspecified" : "Film simulation unspecified";
     public override string ToString() => Name;
 }
 
