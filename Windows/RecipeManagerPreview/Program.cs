@@ -107,7 +107,11 @@ internal sealed class PreviewWindow : Window
         Grid.SetColumn(brand,1);header.Children.Add(brand);
         var tools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         var mode=Card(Text("OFFLINE DRAFT",11,Teal,true),new Thickness(10,7,10,7),Canvas,8);
-        mode.Margin=new Thickness(0,0,13,0);tools.Children.Add(mode);
+        mode.Margin=new Thickness(0,0,13,0);
+        mode.Height=38;mode.VerticalAlignment=VerticalAlignment.Bottom;
+        mode.Padding=new Thickness(10,0,10,0);
+        if(mode.Child is TextBlock badge){badge.HorizontalAlignment=HorizontalAlignment.Center;badge.VerticalAlignment=VerticalAlignment.Center;badge.TextAlignment=TextAlignment.Center;}
+        tools.Children.Add(mode);
         var fileActions=new StackPanel{Orientation=Orientation.Horizontal};
         var fileGroup=new StackPanel{Margin=new Thickness(0,0,18,0)};
         fileGroup.Children.Add(Text("RECIPE FILES",10,Muted,true));
@@ -137,7 +141,14 @@ internal sealed class PreviewWindow : Window
         saveLocalButton.ToolTip="Save the current draft into your private library.";
         foreach(var group in new[]{fileActions,libraryActions})
             for(int index=0;index<group.Children.Count;index++)
-                if(group.Children[index] is Button button)button.Margin=new Thickness(index==0?0:6,4,0,0);
+                if(group.Children[index] is Button button)
+                {
+                    button.Margin=new Thickness(index==0?0:6,4,0,0);
+                    button.Height=38;
+                    button.Padding=new Thickness(17,0,17,0);
+                    button.HorizontalContentAlignment=HorizontalAlignment.Center;
+                    button.VerticalContentAlignment=VerticalAlignment.Center;
+                }
         Grid.SetColumn(tools,2);header.Children.Add(tools);
         var top=new Border{Background=Surface,BorderBrush=Stroke,BorderThickness=new Thickness(0,0,0,1),Child=header};
         DockPanel.SetDock(top,Dock.Top);outer.Children.Add(top);
