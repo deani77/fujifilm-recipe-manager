@@ -19,7 +19,7 @@ internal static class WindowsPalette
     internal const string Hover="#DBEAF0";
 
     internal const string Selection = Accent;
-    internal static string ButtonFill(bool primary) => primary ? Accent : Light;
+    internal static string ButtonFill(bool primary) => Light;
 
     internal static string Apply(string xaml) => xaml
         .Replace("@main@",Main).Replace("@accent@",Accent)

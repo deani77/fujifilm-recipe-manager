@@ -138,6 +138,6 @@ Check(Contrast(WindowsPalette.Dark,WindowsPalette.Accent)>=4.5 &&
     Contrast(WindowsPalette.Dark,WindowsPalette.Light)>=4.5 &&
     Contrast(WindowsPalette.Text,WindowsPalette.Hover)>=4.5,
     "rose action and selected-recipe text meet 4.5:1 contrast");
-Check(WindowsPalette.ButtonFill(false)==WindowsPalette.Light && WindowsPalette.ButtonFill(true)==WindowsPalette.Accent, "rose restricted to primary save buttons among the toolbar actions");
+Check(WindowsPalette.ButtonFill(false)==WindowsPalette.Light && WindowsPalette.ButtonFill(true)==WindowsPalette.Light, "all action buttons use blue; rose is reserved for selection");
 Check(WindowsPalette.Selection==WindowsPalette.Accent && Contrast(WindowsPalette.Dark,WindowsPalette.Selection)>=4.5, "selected recipe uses readable rose accent");
 Console.WriteLine($"{passed} checks passed.");
