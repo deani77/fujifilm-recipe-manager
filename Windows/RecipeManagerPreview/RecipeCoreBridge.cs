@@ -68,6 +68,11 @@ internal sealed class RecipeCoreBridge
         return Run("save-new", document, Path.GetFullPath(path));
     }
 
+    public Task<byte[]> DecodeCameraArchive(byte[] raw)
+    {
+        ValidateJson(raw);
+        return Run("camera-archive",raw);
+    }
     public Task<byte[]> LoadLocal(string path) => Run("load-local", Array.Empty<byte>(), Path.GetFullPath(path));
     public Task<byte[]> SaveLocal(byte[] document, byte[] baseline, string path)
     {

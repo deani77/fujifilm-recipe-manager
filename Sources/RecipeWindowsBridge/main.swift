@@ -88,6 +88,9 @@ do {
     guard let operation = args.first else { throw LibraryError.invalid("missing command") }
     let result: RecipeDocument
     switch operation {
+    case "camera-archive":
+        guard args.count == 1 else { throw LibraryError.invalid("unexpected arguments") }
+        result = try WindowsCameraArchive.decode(input(max: 65536))
     case "normalize":
         guard args.count == 1 else { throw LibraryError.invalid("unexpected arguments") }
         result = try RecipeDocument(data: input(max: RecipeDocument.maximumBytes))

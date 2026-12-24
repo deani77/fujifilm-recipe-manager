@@ -61,6 +61,24 @@ if(Environment.GetEnvironmentVariable("RECIPE_BRIDGE_EXE") is string executable)
         catch(InvalidDataException) { Check(true,label);return; }
         throw new Exception("FAILED: "+label);
     }
+
+    var fourBanks=Enumerable.Range(1,4).Select(n=>new{selector=n,name="Synthetic C"+n,rawWords=Enumerable.Range(0xd18e,23).ToDictionary(k=>k.ToString("x"), k=> (ushort)0)}).ToArray();
+    byte[] Archive(bool restored=true,int count=4) => JsonSerializer.SerializeToUtf8Bytes(new {schema="fujifilm-four-bank-raw-v1",camera="X-M5",firmware="1.30",originalSelector=2,selectorRestored=restored,originalBankVerifiedUnchanged=true,banks=fourBanks.Take(count)});
+    var capture=Archive();
+    var cameraDoc=RecipeLibrary.Parse(await bridge.DecodeCameraArchive(capture));
+    Check(cameraDoc.Recipes.Count==4&&cameraDoc.Recipes.Select(x=>x.Name).Distinct().Count()==4,"verified archive becomes four recipes");
+    await RejectCore(()=>bridge.DecodeCameraArchive(Archive(false)),"unconfirmed selector rejected");
+    await RejectCore(()=>bridge.DecodeCameraArchive(Archive(true,3)),"incomplete bank set rejected");
+    var duplicate=Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(capture).Replace("\"selector\":4","\"selector\":3"));
+    await RejectCore(()=>bridge.DecodeCameraArchive(duplicate),"duplicate bank rejected");
+    var badWord=Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(capture).Replace("\"d18e\":0","\"d18e\":65536"));
+    await RejectCore(()=>bridge.DecodeCameraArchive(badWord),"invalid raw word rejected");
+    var malformed=Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(capture).Replace("\"d18e\":0","\"d1a5\":0"));
+    await RejectCore(()=>bridge.DecodeCameraArchive(malformed),"unrecognized property rejected");
+    var trace=Encoding.UTF8.GetBytes("diagnostic\nSNAPSHOT "+Encoding.UTF8.GetString(capture)+"\n");
+    Check(CameraDownload.ExtractSnapshot(trace,0).SequenceEqual(capture),"helper output only accepts complete snapshot");
+    try {CameraDownload.ExtractSnapshot(trace,76);throw new Exception("FAILED: close error accepted");}catch(InvalidDataException){Check(true,"failed closure rejects snapshot");}
+
     await RejectCore(()=>bridge.Edit(edit,edited.Id,null,null,null,new(){["highlight"]="0.3"}),"invalid half-step rejected");
     await RejectCore(()=>bridge.Edit(edit,edited.Id,null,null,null,new(){["futureParameter"]="remove"}),"unknown setting cannot be edited");
     await RejectCore(()=>bridge.Edit(fresh,null,"Updated recipe",null,null,null),"duplicate name rejected");

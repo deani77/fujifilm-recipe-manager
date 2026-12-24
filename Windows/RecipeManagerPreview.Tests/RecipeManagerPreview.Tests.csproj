@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../RecipeManagerPreview/CameraDownload.cs" Link="CameraDownload.cs" />
     <Compile Include="../RecipeManagerPreview/RecipeLibrary.cs" Link="RecipeLibrary.cs" />
     <Compile Include="../RecipeManagerPreview/RecipeCoreBridge.cs" Link="RecipeCoreBridge.cs" />
     <Compile Include="../RecipeManagerPreview/WindowsPalette.cs" Link="WindowsPalette.cs" />

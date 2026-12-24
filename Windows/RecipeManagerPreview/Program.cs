@@ -136,6 +136,9 @@ internal sealed class PreviewWindow : Window
         var sidebarHeader=new StackPanel{Margin=new Thickness(0,0,0,10)};
         sidebarHeader.Children.Add(Text("Recipes",23,Ink,true));
         restoreButton=Action("Restore backup");restoreButton.IsEnabled=false;restoreButton.Click+=async (_,_)=>await RestoreBackup();sidebarHeader.Children.Add(restoreButton);
+        var download=Action("Download C1–C4");
+        download.Click+=async (_,_)=>await DownloadCamera();
+        sidebarHeader.Children.Add(download);
         var hint=Text("Find by name, author or setting",12,Muted);hint.Margin=new Thickness(0,4,0,8);sidebarHeader.Children.Add(hint);
         search.Background=Canvas;search.Foreground=Ink;search.CaretBrush=Ink;search.BorderBrush=Stroke;
         AutomationProperties.SetName(search,"Search recipes");sidebarHeader.Children.Add(search);
@@ -248,6 +251,20 @@ internal sealed class PreviewWindow : Window
             Accept(bytes,true,"New offline library",true);
         });
     }
+    private async Task DownloadCamera()
+    {
+        if(busy || !CanDiscard())return;
+        if(MessageBox.Show(this,"Confirm you have an untouched official camera settings backup, X-M5 firmware 1.30 is connected in USB RAW CONV./BACKUP RESTORE mode, and no other camera app is open. Download temporarily changes the edit selector, then verifies restoration. No recipe settings will be written. A successful result opens a new unsaved draft.",
+            "Download C1–C4",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+        await RunDraft(async ()=>{
+            status.Text="Downloading four camera banks. Do not disconnect or operate the camera.";
+            var raw=await new CameraDownload().Download();
+            var bytes=await core.DecodeCameraArchive(raw);
+            localBaseline=null;sample.Visibility=Visibility.Collapsed;
+            Accept(bytes,true,"Downloaded C1–C4; selector restored. Save copy to keep the recipes.",true);
+        });
+    }
+
     private async Task Import()
     {
         if(busy || draft is null)return;
@@ -409,7 +426,7 @@ internal sealed class PreviewWindow : Window
         var expander=new Expander{Header="Source JSON · formatted for inspection",Content=raw,IsExpanded=false,Foreground=Ink,FontSize=14};
         source.Children.Add(expander);
         var sourceCard=Card(source,new Thickness(20));sourceCard.Margin=new Thickness(0,18,0,12);detail.Children.Add(sourceCard);
-        detail.Children.Add(Text("Camera transfer is disabled. Editing changes only the draft; save as a new JSON copy.",12,Muted));
+        detail.Children.Add(Text("Camera download is available; upload remains disabled. Editing changes only the draft.",12,Muted));
     }
     private static void AddRow(Grid grid,string label,string value)
     {
