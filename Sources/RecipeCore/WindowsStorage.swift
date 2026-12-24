@@ -24,6 +24,13 @@ enum WindowsStorage {
         }
         guard code == 0 else { throw LibraryError.invalid("Windows backup failed (\(code))") }
     }
+    static func checkRegularOrMissing(_ url: URL) throws {
+        let code = path(url).withUnsafeBufferPointer { fr_check_regular($0.baseAddress) }
+        guard code == 0 else { throw LibraryError.invalid("Unsafe Windows file (\(code))") }
+    }
+    static func isPrivateDirectory(_ url: URL) -> Bool {
+        path(url).withUnsafeBufferPointer { fr_verify_private_directory($0.baseAddress) == 0 }
+    }
     static func isPrivate(_ url: URL) -> Bool {
         path(url).withUnsafeBufferPointer { fr_verify_private($0.baseAddress) == 0 }
     }

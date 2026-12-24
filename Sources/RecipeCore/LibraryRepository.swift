@@ -34,6 +34,9 @@ public final class LibraryRepository {
         try withLock {
             guard try readCurrent() == expectedBytes else { throw LibraryError.conflict }
             if let previous = expectedBytes {
+                #if os(Windows)
+                try WindowsStorage.checkRegularOrMissing(url.appendingPathExtension("previous"))
+                #endif
                 try previous.write(to: url.appendingPathExtension("previous"), options: .atomic)
             }
             try data.write(to: url, options: .atomic)
@@ -42,6 +45,9 @@ public final class LibraryRepository {
     }
 
     private func readCurrent() throws -> Data? {
+        #if os(Windows)
+        try WindowsStorage.checkRegularOrMissing(url)
+        #endif
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         guard (attributes[.size] as? NSNumber)?.intValue ?? 0 <= RecipeDocument.maximumBytes else {
@@ -51,11 +57,11 @@ public final class LibraryRepository {
     }
 
     private func withLock<T>(_ operation: () throws -> T) throws -> T {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let lock = url.appendingPathExtension("lock")
         #if os(Windows)
         return try WindowsStorage.withLock(lock, operation)
         #else
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let fd = open(lock.path, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)
         guard fd >= 0 else { throw POSIXError(.EACCES) }
         defer { close(fd) }

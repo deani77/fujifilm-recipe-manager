@@ -66,5 +66,51 @@ final class WindowsStorageTests: XCTestCase {
         XCTAssertThrowsError(try repo.save(doc))
         XCTAssertEqual(try Data(contentsOf: url), original)
     }
+
+    func testNewDirectoriesHavePrivateInheritableACLs() throws {
+        let dir = try root()
+        let outer = dir.appendingPathComponent("new")
+        let inner = outer.appendingPathComponent("backups")
+        let path = inner.appendingPathComponent("test.json")
+        try RecipeBackupStore.save(RecipeDocument(), to: path)
+        XCTAssertTrue(WindowsStorage.isPrivateDirectory(outer))
+        XCTAssertTrue(WindowsStorage.isPrivateDirectory(inner))
+        XCTAssertTrue(WindowsStorage.isPrivate(path))
+        XCTAssertFalse(WindowsStorage.isPrivateDirectory(dir))
+    }
+
+    func testHeldAncestorCannotBeRenamedThenCanBeRenamedAfterUnlock() throws {
+        let dir = try root()
+        let child = dir.appendingPathComponent("child")
+        let moved = dir.appendingPathComponent("moved")
+        try FileManager.default.createDirectory(at: child, withIntermediateDirectories: false)
+        let lock = child.appendingPathComponent("library.json.lock")
+        try WindowsStorage.withLock(lock) {
+            XCTAssertThrowsError(try FileManager.default.moveItem(at: child, to: moved))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: child.path))
+        }
+        try FileManager.default.moveItem(at: child, to: moved)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: moved.appendingPathComponent("library.json.lock").path))
+    }
+
+    func testRepositoryAndPreviousRejectLinksWithoutModifyingTarget() throws {
+        let dir = try root()
+        let real = dir.appendingPathComponent("real.json")
+        let data = try RecipeDocument().encoded()
+        try data.write(to: real)
+        let alias = dir.appendingPathComponent("alias.json")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: real)
+        XCTAssertThrowsError(try LibraryRepository(url: alias).load())
+        let url = dir.appendingPathComponent("library.json")
+        let repo = LibraryRepository(url: url)
+        _ = try repo.load()
+        try repo.save(RecipeDocument())
+        try FileManager.default.createSymbolicLink(at: url.appendingPathExtension("previous"), withDestinationURL: real)
+        var changed = RecipeDocument(); changed.recipes = [Recipe(name: "Change")]
+        XCTAssertThrowsError(try repo.save(changed))
+        XCTAssertEqual(try Data(contentsOf: real), data)
+        XCTAssertEqual(try RecipeDocument(data: Data(contentsOf: url)), RecipeDocument())
+    }
+
 }
 #endif

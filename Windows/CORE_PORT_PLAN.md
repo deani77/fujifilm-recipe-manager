@@ -81,3 +81,18 @@ and adversarial concurrent path replacement tests. The path checks are not a
 guarantee against malicious simultaneous directory substitution. Use only trusted
 local app-data storage. No physical camera or private recipe library has been
 accessed. Codex final review remains required before merging.
+
+## Additional Windows storage tests
+
+Parent directory handles are opened top-down and retained without delete sharing
+during the lock/backup operation. Missing directories are created with a protected
+user/SYSTEM DACL containing inheritable full-access entries, verified on the opened
+directory. Existing directory ACLs are not changed. The library and previous-copy
+destination reject reparse points and multiple hard links; the backup verifies
+bytes on its original handle before closing. Tests passed for new directory ACLs,
+ordinary rename contention/release, and rejection of library/previous symlinks.
+61 shared-core tests passed on Windows. Separate-process lock contention, a
+malicious same-user actor, and Mac/Linux regression remain unverified; keep
+working on synthetic data until these gates are addressed.
+The local models incorrectly described the existing owner check and exact two-ACE
+policy; these suggestions were rejected rather than weakening the ACL.
