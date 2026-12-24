@@ -20,7 +20,7 @@ internal static class Program
     {
         var app = new Application();
         var window = new PreviewWindow();
-        if (args.Length == 1) window.LoadLibrary(args[0]);
+        if (args.Length == 1) window.Loaded += async (_,_) => await window.LoadLibrary(args[0]);
         app.Run(window);
     }
 }
@@ -44,6 +44,14 @@ internal sealed class PreviewWindow : Window
     private readonly StackPanel detail = new();
     private readonly ScrollViewer detailScroll;
     private RecipeLibrary? library;
+    private byte[]? draft;
+    private readonly RecipeCoreBridge core = new();
+    private bool busy, dirty;
+    private byte[]? localBaseline;
+    private static string LocalLibraryPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "FujifilmRecipeManager", "library.json");
+    private Button? saveLocalButton, restoreButton;
 
     private static TextBlock Text(string text, double size=14, Brush? foreground=null, bool strong=false) => new()
     {
@@ -82,7 +90,7 @@ internal sealed class PreviewWindow : Window
     internal PreviewWindow()
     {
         Title = "Fujifilm Recipe Manager · Windows preview";
-        Icon = AppArtwork(); Width = 1160; Height = 800; MinWidth=890; MinHeight=600;
+        Icon = AppArtwork(); Width = 1160; Height = 800; MinWidth=1120; MinHeight=600;
         Background=Canvas; Foreground=Ink; FontFamily = new FontFamily("Segoe UI");
         UseLayoutRounding=true; SnapsToDevicePixels=true; WindowStartupLocation=WindowStartupLocation.CenterScreen;
         var outer=new DockPanel();
@@ -97,15 +105,25 @@ internal sealed class PreviewWindow : Window
         brand.Children.Add(Text("WINDOWS  /  OFFLINE RECIPE NOTEBOOK",11,Muted,true));
         Grid.SetColumn(brand,1);header.Children.Add(brand);
         var tools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-        var mode=Card(Text("READ-ONLY PREVIEW",11,Teal,true),new Thickness(10,7,10,7),Canvas,8);
+        var mode=Card(Text("OFFLINE DRAFT",11,Teal,true),new Thickness(10,7,10,7),Canvas,8);
         mode.Margin=new Thickness(0,0,13,0);tools.Children.Add(mode);
         var open=Action("_Open JSON");
         AutomationProperties.SetName(open,"Open recipe library");
-        open.Click+=(_,_)=>Open();tools.Children.Add(open);
+                open.Click+=async (_,_)=>await Open();tools.Children.Add(open);
+        var fresh=Action("_New");
+        fresh.Click+=async (_,_)=>await NewDocument();tools.Children.Add(fresh);
+        var import=Action("_Import");
+        import.Click+=async (_,_)=>await Import();tools.Children.Add(import);
+        var save=Action("_Save copy");
+                save.Click+=async (_,_)=>await SaveCopy();tools.Children.Add(save);
+        var local=Action("My library");
+        local.Click+=async (_,_)=>await OpenLocal();tools.Children.Add(local);
+        saveLocalButton=Action("Save library");
+        saveLocalButton.IsEnabled=false;saveLocalButton.Click+=async (_,_)=>await SaveLocal();tools.Children.Add(saveLocalButton);
         Grid.SetColumn(tools,2);header.Children.Add(tools);
         var top=new Border{Background=Surface,BorderBrush=Stroke,BorderThickness=new Thickness(0,0,0,1),Child=header};
         DockPanel.SetDock(top,Dock.Top);outer.Children.Add(top);
-        status.Text="Choose a Recipe Manager JSON export. Files are never modified.";
+        status.Text="Open or create an offline draft. Save copy never overwrites existing files.";
         status.Foreground=Muted;status.FontSize=12;
         var foot=new Border{Background=Surface,BorderBrush=Stroke,BorderThickness=new Thickness(0,1,0,0),Padding=new Thickness(22,10,22,10),Child=status};
         DockPanel.SetDock(foot,Dock.Bottom);outer.Children.Add(foot);
@@ -116,6 +134,7 @@ internal sealed class PreviewWindow : Window
         var left=new DockPanel{LastChildFill=true};
         var sidebarHeader=new StackPanel{Margin=new Thickness(0,0,0,10)};
         sidebarHeader.Children.Add(Text("Recipes",23,Ink,true));
+        restoreButton=Action("Restore backup");restoreButton.IsEnabled=false;restoreButton.Click+=async (_,_)=>await RestoreBackup();sidebarHeader.Children.Add(restoreButton);
         var hint=Text("Find by name, author or setting",12,Muted);hint.Margin=new Thickness(0,4,0,8);sidebarHeader.Children.Add(hint);
         search.Background=Surface;search.Foreground=Ink;search.BorderBrush=Stroke;
         AutomationProperties.SetName(search,"Search recipes");sidebarHeader.Children.Add(search);
@@ -167,34 +186,150 @@ internal sealed class PreviewWindow : Window
         outer.Children.Add(grid);Content=outer;
         search.TextChanged+=(_,_)=>Refresh();
         results.SelectionChanged+=(_,_)=>ShowRecipe(results.SelectedItem as RecipeEntry);
-        PreviewKeyDown+=(_,e)=>{
-            if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.O){e.Handled=true;Open();}
+        PreviewKeyDown+=async (_,e)=>{
+            if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.O){e.Handled=true;await Open();}
             if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.F){e.Handled=true;search.Focus();search.SelectAll();}
         };
         Refresh();
     }
-    private void Open()
+    private bool CanDiscard() => !dirty || MessageBox.Show(this,
+        "Discard unsaved draft changes?", "Fujifilm Recipe Manager",
+        MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        var picker=new OpenFileDialog{Filter="Recipe JSON (*.json)|*.json",Multiselect=false,CheckFileExists=true};
-        if(picker.ShowDialog(this)==true)LoadLibrary(picker.FileName);
+        if(busy || !CanDiscard()) { e.Cancel=true; return; }
+        base.OnClosing(e);
     }
-    internal void LoadLibrary(string path)
+    private async Task RunDraft(Func<Task> operation)
     {
-        try
-        {
-            var next=RecipeLibrary.Read(path);
-            library=next;search.Text="";Refresh();
-            sample.Visibility=Path.GetFileName(path).Equals("windows-preview-demo.json",StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
-            status.Foreground=Muted;
-            status.Text=$"{(sample.Visibility==Visibility.Visible?"SYNTHETIC DEMO · ":"")}{Path.GetFileName(path)}   |   {next.Recipes.Count} recipes   |   schema {next.SchemaVersion}   |   local, read-only";
-            ShowRecipe(results.SelectedItem as RecipeEntry);
-        }
-        catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException)
+        if(busy) return;
+        busy=true;
+        try { await operation(); }
+        catch(Exception e)
         {
             status.Foreground=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(SharedPresentation.error);
-            status.Text="Could not open document. Previous selection is unchanged. "+(e is JsonException?"Malformed JSON.":e.Message);
+            status.Text="Operation failed; draft unchanged. "+(e is JsonException?"Malformed JSON.":e.Message);
         }
+        finally { busy=false; }
     }
+    private void Accept(byte[] bytes, bool changed, string message, bool resetSearch=false)
+    {
+        var next=RecipeLibrary.Parse(bytes);
+        draft=bytes;library=next;dirty=changed;
+        if(saveLocalButton is not null)saveLocalButton.IsEnabled=localBaseline is not null;
+        if(restoreButton is not null)restoreButton.IsEnabled=localBaseline is not null;
+        if(resetSearch)search.Text="";
+        Refresh();
+        status.Foreground=Muted;
+        status.Text=message+(dirty?" | Unsaved draft":" | Saved or opened");
+    }
+    private async Task Open()
+    {
+        if(busy || !CanDiscard()) return;
+        var picker=new OpenFileDialog{Filter="Recipe JSON (*.json)|*.json",Multiselect=false,CheckFileExists=true};
+        if(picker.ShowDialog(this)==true)await LoadLibrary(picker.FileName);
+    }
+    internal Task LoadLibrary(string path) => RunDraft(async ()=>{
+        var bytes=await core.Normalize(RecipeCoreBridge.ReadSource(path));
+        localBaseline=null;
+        sample.Visibility=Path.GetFileName(path).Equals("windows-preview-demo.json",StringComparison.OrdinalIgnoreCase)?Visibility.Visible:Visibility.Collapsed;
+        Accept(bytes,false,"Opened "+Path.GetFileName(path),true);
+        ShowRecipe(results.SelectedItem as RecipeEntry);
+    });
+    private Task NewDocument()
+    {
+        if(busy || !CanDiscard()) return Task.CompletedTask;
+        return RunDraft(async ()=>{
+            var bytes=await core.Normalize(System.Text.Encoding.UTF8.GetBytes("{\"schemaVersion\":1,\"recipes\":[]}"));
+            localBaseline=null;
+            localBaseline=null;sample.Visibility=Visibility.Collapsed;
+            Accept(bytes,true,"New offline library",true);
+        });
+    }
+    private async Task Import()
+    {
+        if(busy || draft is null)return;
+        var picker=new OpenFileDialog{Filter="Recipe JSON (*.json)|*.json",Multiselect=false,CheckFileExists=true};
+        if(picker.ShowDialog(this)!=true)return;
+        await RunDraft(async ()=>{
+            var bytes=await core.Merge(draft, RecipeCoreBridge.ReadSource(picker.FileName));
+            Accept(bytes,true,"Imported into draft; original files unchanged");
+        });
+    }
+    private async Task SaveCopy()
+    {
+        if(busy || draft is null)return;
+        var picker=new SaveFileDialog{Filter="Recipe JSON (*.json)|*.json",FileName="recipes-copy.json",AddExtension=true,DefaultExt=".json",OverwritePrompt=false};
+        if(picker.ShowDialog(this)!=true)return;
+        if(File.Exists(picker.FileName)){status.Text="Choose a new filename. Existing files are never overwritten.";return;}
+        await RunDraft(async ()=>{
+            var bytes=await core.SaveNew(draft,picker.FileName);
+            Accept(bytes,localBaseline is not null && !bytes.SequenceEqual(localBaseline),"Saved new copy: "+Path.GetFileName(picker.FileName));
+        });
+    }
+    private Task OpenLocal()
+    {
+        if(busy || !CanDiscard())return Task.CompletedTask;
+        return RunDraft(async ()=>{
+            byte[] bytes=await core.LoadLocal(LocalLibraryPath);
+            localBaseline=bytes;sample.Visibility=Visibility.Collapsed;
+            Accept(bytes,false,"Opened private Windows library",true);
+        });
+    }
+    private Task SaveLocal()
+    {
+        if(draft is null || localBaseline is null || sample.Visibility==Visibility.Visible)
+            return Task.CompletedTask;
+        return RunDraft(async ()=>{
+            byte[] bytes=await core.SaveLocal(draft,localBaseline,LocalLibraryPath);
+            localBaseline=bytes;
+            Accept(bytes,false,"Saved private Windows library; previous version backed up");
+        });
+    }
+    private async Task RestoreBackup()
+    {
+        if(busy || localBaseline is null || !CanDiscard())return;
+        var backupFolder=Path.Combine(Path.GetDirectoryName(LocalLibraryPath)!,"backups","library-snapshots");
+        var picker=new OpenFileDialog{Filter="Recipe JSON (*.json)|*.json",CheckFileExists=true,InitialDirectory=backupFolder};
+        if(picker.ShowDialog(this)!=true)return;
+        if(MessageBox.Show(this,"Load the selected recovery copy into the draft? Saved library stays unchanged until you choose Save library.",
+            "Restore draft",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+        await RunDraft(async ()=>{
+            var bytes=await core.Normalize(RecipeCoreBridge.ReadSource(picker.FileName));
+            Accept(bytes,true,"Recovery copy loaded into draft; review before saving",true);
+        });
+    }
+
+    private async Task EditRecipe(RecipeEntry? recipe)
+    {
+        if(busy || draft is null)return;
+        var dialog=new RecipeEditDialog(recipe){Owner=this};
+        if(dialog.ShowDialog()!=true)return;
+        await RunDraft(async ()=>{
+            var bytes=await core.Edit(draft,recipe?.Id,dialog.RecipeName,dialog.Author,dialog.Notes,dialog.ChangedSettings);
+            Accept(bytes,true,"Recipe draft updated");
+        });
+    }
+    private Task DeleteRecipe(RecipeEntry recipe)
+    {
+        if(busy || draft is null)return Task.CompletedTask;
+        if(MessageBox.Show(this,"Remove this recipe from the draft? The saved library will not change until you save.",
+            "Remove recipe",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return Task.CompletedTask;
+        return RunDraft(async ()=>{
+            var bytes=await core.Delete(draft,recipe.Id);
+            Accept(bytes,true,"Recipe removed from draft only");
+        });
+    }
+    private Task DuplicateRecipe(RecipeEntry recipe)
+    {
+        if(draft is null)return Task.CompletedTask;
+        return RunDraft(async ()=>{
+            var bytes=await core.Edit(draft,recipe.Id,null,null,null,null,true);
+            Accept(bytes,true,"Recipe duplicated in draft");
+        });
+    }
+
     private void Refresh()
     {
         var selected=(results.SelectedItem as RecipeEntry)?.Id;
@@ -220,8 +355,8 @@ internal sealed class PreviewWindow : Window
             empty.Children.Add(Text(library is null?"Your recipe notebook":"No matching recipes",29,Teal,true));
             var description=Text(library is null?"Open a Recipe Manager JSON export to explore its film simulations and camera settings. Everything stays on this PC.":"Try another search term. Your original recipe library is unchanged.",16,Muted);
             description.Margin=new Thickness(0,10,0,18);empty.Children.Add(description);
-            var button=Action(library is null?"Open recipe library":"Clear search");
-            button.HorizontalAlignment=HorizontalAlignment.Left;button.Click+=(_,_)=>{if(library is null)Open();else search.Text="";};
+            var button=Action(library is null?"Open recipe library":library.Recipes.Count==0?"Add recipe":"Clear search");
+            button.HorizontalAlignment=HorizontalAlignment.Left;button.Click+=async (_,_)=>{if(library is null)await Open();else if(library.Recipes.Count==0)await EditRecipe(null);else search.Text="";};
             empty.Children.Add(button);detail.Children.Add(Card(empty,new Thickness(30)));return;
         }
         var lead=new StackPanel();
@@ -232,6 +367,12 @@ internal sealed class PreviewWindow : Window
         var name=Text(recipe.Name,32,Teal,true);name.Margin=new Thickness(0,12,0,6);lead.Children.Add(name);
         lead.Children.Add(Text(recipe.Simulation,18,Teal));
         if(!string.IsNullOrWhiteSpace(recipe.Author)){var author=Text("Author · "+recipe.Author,13,Teal);author.Margin=new Thickness(0,12,0,0);lead.Children.Add(author);}
+        var actions=new WrapPanel{Margin=new Thickness(0,16,0,0)};
+        var edit=Action("Edit recipe");edit.Click+=async (_,_)=>await EditRecipe(recipe);actions.Children.Add(edit);
+        var add=Action("Add recipe");add.Margin=new Thickness(8,0,0,0);add.Click+=async (_,_)=>await EditRecipe(null);actions.Children.Add(add);
+        var duplicate=Action("Duplicate");duplicate.Margin=new Thickness(8,0,0,0);duplicate.Click+=async (_,_)=>await DuplicateRecipe(recipe);actions.Children.Add(duplicate);
+        var remove=Action("Remove from draft");remove.Margin=new Thickness(8,0,0,0);remove.Click+=async (_,_)=>await DeleteRecipe(recipe);actions.Children.Add(remove);
+        lead.Children.Add(actions);
         detail.Children.Add(Card(lead,new Thickness(26),Aqua,16));
         var settings=new StackPanel();
         settings.Children.Add(Text("Camera settings",20,Ink,true));
@@ -267,7 +408,7 @@ internal sealed class PreviewWindow : Window
         var expander=new Expander{Header="Source JSON · formatted for inspection",Content=raw,IsExpanded=false,Foreground=Ink,FontSize=14};
         source.Children.Add(expander);
         var sourceCard=Card(source,new Thickness(20));sourceCard.Margin=new Thickness(0,18,0,12);detail.Children.Add(sourceCard);
-        detail.Children.Add(Text("Camera transfer and recipe editing are not enabled in this preview.",12,Muted));
+        detail.Children.Add(Text("Camera transfer is disabled. Editing changes only the draft; save as a new JSON copy.",12,Muted));
     }
     private static void AddRow(Grid grid,string label,string value)
     {

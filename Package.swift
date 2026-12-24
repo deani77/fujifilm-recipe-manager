@@ -15,6 +15,8 @@ var targets: [Target] = [
 
 #if os(Windows)
 targets.append(.target(name: "WinStorage", linkerSettings: [.linkedLibrary("Advapi32")]))
+products.append(.executable(name: "RecipeWindowsBridge", targets: ["RecipeWindowsBridge"]))
+targets.append(.executableTarget(name: "RecipeWindowsBridge", dependencies: ["RecipeCore"]))
 #endif
 
 #if os(macOS)

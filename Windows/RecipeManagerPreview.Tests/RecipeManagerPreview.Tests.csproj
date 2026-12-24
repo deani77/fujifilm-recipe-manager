@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../RecipeManagerPreview/RecipeLibrary.cs" Link="RecipeLibrary.cs" />
+    <Compile Include="../RecipeManagerPreview/RecipeCoreBridge.cs" Link="RecipeCoreBridge.cs" />
   </ItemGroup>
 </Project>

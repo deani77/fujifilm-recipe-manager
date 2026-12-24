@@ -37,4 +37,65 @@ Reject("{\"schemaVersion\":1,\"recipes\":[{\"id\":\"not-a-guid\",\"name\":\"x\",
 Reject("{\"schemaVersion\":1,\"recipes\":[{\"id\":\"00000000-0000-0000-0000-000000000001\",\"name\":\" \",\"parameters\":{}}]}", "blank recipe name");
 try { RecipeLibrary.Parse(new byte[RecipeLibrary.MaximumBytes + 1]); throw new Exception("FAILED: oversize"); }
 catch (InvalidDataException) { Check(true, "oversize rejected before parsing"); }
+if(Environment.GetEnvironmentVariable("RECIPE_BRIDGE_EXE") is string executable)
+{
+    var bridge = new RecipeCoreBridge(executable);
+    var normalized=await bridge.Normalize(RecipeCoreBridge.ReadSource(v1));
+    var parsed=RecipeLibrary.Parse(normalized);
+    Check(parsed.Recipes.Count==1 && parsed.Recipes[0].Id==current.Recipes[0].Id, "Swift core normalizes v1");
+    var migrated=RecipeLibrary.Parse(await bridge.Normalize(RecipeCoreBridge.ReadSource(v0)));
+    Check(migrated.SchemaVersion==1 && migrated.Recipes[0].Parameters.GetProperty("highlight").GetDecimal()==0.5m,"shared v0 migration");
+    var edit=await bridge.Edit(normalized, parsed.Recipes[0].Id,"Updated recipe",null,null,new(){["highlight"]="-0.5"});
+    var edited=RecipeLibrary.Parse(edit).Recipes.Single();
+    Check(edited.Name=="Updated recipe" && edited.Id==parsed.Recipes[0].Id &&
+        edited.Parameters.GetProperty("highlight").GetDecimal()==-0.5m, "edit uses Swift parameter rules and preserves ID");
+    Check(edited.Raw.GetProperty("futureMetadata").GetProperty("keep").GetString()=="unchanged" &&
+        edited.Parameters.GetProperty("futureParameter").ValueKind==JsonValueKind.Object, "edit preserves unknown nested data");
+    var dup=RecipeLibrary.Parse(await bridge.Edit(edit,edited.Id,null,null,null,null,true));
+    Check(dup.Recipes.Count==2 && dup.Recipes.Select(r=>r.Id).Distinct().Count()==2,"duplicate new identity");
+    var fresh=await bridge.Edit(edit,null,"Synthetic new",null,null,new(){["color"]="2"});
+    Check(RecipeLibrary.Parse(fresh).Recipes.Count==2,"add recipe");
+    async Task RejectCore(Func<Task> op,string label)
+    {
+        try { await op(); }
+        catch(InvalidDataException) { Check(true,label);return; }
+        throw new Exception("FAILED: "+label);
+    }
+    await RejectCore(()=>bridge.Edit(edit,edited.Id,null,null,null,new(){["highlight"]="0.3"}),"invalid half-step rejected");
+    await RejectCore(()=>bridge.Edit(edit,edited.Id,null,null,null,new(){["futureParameter"]="remove"}),"unknown setting cannot be edited");
+    await RejectCore(()=>bridge.Edit(fresh,null,"Updated recipe",null,null,null),"duplicate name rejected");
+    await RejectCore(()=>bridge.Normalize(Encoding.UTF8.GetBytes("{\"schemaVersion\":1,\"recipes\":[],\"metadata\":{\"x\":1,\"x\":2}}")),"nested duplicate keys rejected at process boundary");
+    await RejectCore(()=>bridge.Merge(normalized,edit),"conflicting merge rejected");
+    var repeated=await bridge.Merge(edit,edit);
+    Check(RecipeLibrary.Parse(repeated).Recipes.Count==1,"idempotent repeated merge");
+    string folder=Path.Combine(Path.GetTempPath(),"FujifilmBridgeTests-"+Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(folder);
+    try
+    {
+        string path=Path.Combine(folder,"新しい recipe.json");
+        var saved=await bridge.SaveNew(edit,path);
+        var sourceBytes=File.ReadAllBytes(path);
+        Check(saved.SequenceEqual(sourceBytes)&&RecipeLibrary.Parse(sourceBytes).Recipes.Single().Name=="Updated recipe","new Unicode-path copy saved with exact bytes");
+        await RejectCore(()=>bridge.SaveNew(fresh,path),"existing destination rejected in core");
+        Check(sourceBytes.SequenceEqual(File.ReadAllBytes(path)),"existing copy unchanged after failed save");
+        var restored=await bridge.Normalize(RecipeCoreBridge.ReadSource(path));
+        Check(restored.SequenceEqual(sourceBytes),"saved copy opened for recovery");
+        var localPath=Path.Combine(folder,"private-library","library.json");
+        var baseline=await bridge.LoadLocal(localPath);
+        Check(RecipeLibrary.Parse(baseline).Recipes.Count==0,"new managed local library starts empty");
+        var first=await bridge.SaveLocal(edit,baseline,localPath);
+        Check((await bridge.LoadLocal(localPath)).SequenceEqual(first),"managed local library reopens exact saved document");
+        await RejectCore(()=>bridge.SaveLocal(fresh,baseline,localPath),"stale managed save rejected");
+        Check((await bridge.LoadLocal(localPath)).SequenceEqual(first),"stale save leaves managed data unchanged");
+        var second=await bridge.SaveLocal(fresh,first,localPath);
+        Check(RecipeLibrary.Parse(second).Recipes.Count==2,"managed local update saves");
+        var removed=await bridge.Delete(second,edited.Id);
+        Check(RecipeLibrary.Parse(removed).Recipes.Single().Name=="Synthetic new","remove selected UUID in draft");
+        Check((await bridge.LoadLocal(localPath)).SequenceEqual(second),"draft removal does not alter managed library");
+        var backups=Directory.GetFiles(Path.Combine(folder,"private-library","backups","library-snapshots"),"*.json");
+        Check(backups.Length==2 && backups.Any(b=>File.ReadAllBytes(b).SequenceEqual(first)),"immutable recovery copies retain previous state");
+        await RejectCore(()=>bridge.LoadLocal(Path.Combine(folder,"ordinary.json")),"non-private existing directory rejected");
+    }
+    finally { Directory.Delete(folder,true); }
+}
 Console.WriteLine($"{passed} checks passed.");

@@ -1,59 +1,68 @@
-# Windows offline preview (Phase 1, experimental)
+# Fujifilm Recipe Manager on Windows (experimental offline build)
 
-This independent native .NET 10 WPF preview reads an explicitly selected Recipe Manager
-JSON export. It does not open USB, enumerate devices, edit, save, export or overwrite
-recipes. It uses a bounded read and enforces the v0/v1 envelope, UUID uniqueness,
-nonblank name and parameter object. The reader is deliberately not the canonical
-Swift RecipeCore implementation; for the preview, JSON values are read without
-numeric coercion and the file is never rewritten. Import/export parity and exact
-Decimal and name-identity compatibility remain future work. Use synthetic fixtures or
-a copy of a library. No personal libraries or camera backups belong in Git.
+A native WPF frontend using the same Swift RecipeCore as the Mac app, shared
+JSON schema, app artwork, palette and X-M5 menu labels. Both platforms run
+independently. The Windows library lives under the current user's LocalAppData
+FujifilmRecipeManager directory; no Mac, network service or sync dependency.
 
-## Build and test (Windows x64)
-Requires .NET 10 SDK and Windows Desktop runtime. Run from repository root:
+## Build and verify
 
-```powershell
-dotnet run --project Windows/RecipeManagerPreview.Tests
-dotnet build Windows/RecipeManagerPreview
-dotnet run --project Windows/RecipeManagerPreview -- Tests/RecipeCoreTests/Fixtures/future-fields-v1.json
-```
+Requires the Windows Swift toolchain, MSVC/Windows SDK, .NET 10 SDK and Windows
+Desktop Runtime. From the repository root in PowerShell:
 
-The application can open an export with Open recipe library, search by name, author or
-parameter and inspect settings and source recipe fields. Invalid input leaves the
-previous successful document unchanged. The 5 MiB bound is checked before reading
-and parsing. No raw input is printed to errors or logs.
+    .\Windows\Build-OfflineApp.ps1 -Test
 
-## Next milestones (separate approvals)
-1. Port RecipeCore's Darwin/Glibc locking and POSIX backup permissions to Windows;
-   prove the full existing Swift tests with a supported Windows Swift toolchain.
-   Preserve the shared recipe schema, unknown fields, conflict and recovery guarantees.
-   Connect the native frontend to that validated core rather than duplicating write rules.
-2. Assess the Windows Portable Devices vendor PTP transport with a read-only
-   GetDeviceInfo test and the owner present. No settings or selector changes until
-   backup and scoped approval. Match exact X-M5 firmware 1.30; preserve exclusive
-   session lifetime, timeout invalidation, restoration and no blind retries.
-3. Validate download/selector restoration and disconnected-device paths physically.
-   Only then consider an explicit chosen-slot upload phase with saved verified backup,
-   preview, owner confirmation, baseline revalidation, readback and session closure.
+For a portable .NET SDK use -Dotnet <absolute executable path>. The script
+builds the Swift bridge, WPF app, copies the bridge next to the frontend and runs
+the process-level tests. The Swift runtime must be installed and discoverable
+on PATH; standalone installer packaging remains future work. Run
+FujifilmRecipeManagerPreview.exe from the output directory. An optional explicit
+JSON path opens a draft; use Windows/Fixtures/windows-preview-demo.json for
+a synthetic demo. This is not a camera profile to upload.
 
-Mac and Linux targets are unchanged. This is a preview, not a full Windows port.
+## Offline use
 
-## Approved Windows visual redesign (24 December 2026)
+- Open JSON: validate and migrate through RecipeCore; source stays unchanged.
+- New / add / edit / duplicate / remove: draft changes only, not the original.
+- Import: merge into draft; conflicting records or metadata are refused rather
+  than resolved silently. Unknown JSON fields and existing IDs are preserved.
+- Save copy: create a new verified JSON file, never overwrite an existing file.
+- My library: create/open the dedicated private local library; Save library
+  checks the previously loaded baseline, retains a private immutable recovery
+  copy and invokes the repository's lock/atomic replacement. Stale edits fail.
+- Restore backup: select a recovery JSON and load it into the draft; the saved
+  library changes only when Save library is explicitly selected.
+- Opening another file/closing with unsaved changes requires confirmation.
 
-The native Windows preview uses the existing shared app artwork, with its
-light palette and all 18 X-M5 display labels generated from RecipeTheme.swift
-and RecipeParameter.swift. Run the sync script after changes to the shared
-presentation sources; run it with -Check to detect drift. The Mac layout is
-the visual benchmark; the Windows frontend uses standard Windows window
-chrome, resizable sidebar, search, aligned setting rows and expandable source
-JSON. Ctrl+O opens a library and Ctrl+F focuses search. The sample fixture
-under Windows/Fixtures is explicitly synthetic, not recommended recipe data.
+The .NET-to-Swift bridge uses bounded stdin/out, no shell or network; external
+JSON is checked recursively for repeated keys before the core receives it. If
+the bridge is missing, it fails closed rather than using the preview parser as
+a substitute for authoritative operations. No real recipe library was used
+during development. The local test suite covers rejected names, invalid numeric
+steps, migrated fields, unknown data, stale saves, immutable recovery, Unicode
+paths and no overwrite. The experimental build is not yet a reviewed release.
 
-Release build succeeded without compiler warnings/errors; all 14 existing
-preview fixture checks passed, and the demo fixture bytes were unchanged.
-The user viewed the running app and confirmed the redesign is better and
-comparable to the Mac version. Interactive keyboard, resize and search UI
-acceptance tests remain to be performed; screen-automation permission was
-not granted. Core Swift tests passed separately (58/58). The preview remains
-read-only; local storage, editing, USB device integration, and Codex final
-review are later gates.
+## Tests on 24 December 2026
+
+- 63 Swift shared-core unit tests: all passed on Windows, including private
+  directories, symlink and hard-link rejection, independent-process contention,
+  parent rename protection and stale saves.
+- 39 WPF parser/Swift process integration checks: all passed on synthetic data.
+- WPF compiled without warnings/errors; the prior redesigned app was visually
+  approved on the PC. The updated app launched and responded; click-by-click
+  UI acceptance is still pending. Mac/Linux regression at this exact branch
+  and Codex final review remain outstanding.
+- The original Windows design uses canonical shared palette, icon and 18
+  labels generated by Sync-SharedPresentation.ps1; run -Check to detect drift.
+
+The local reviewers raised false positives about overwriting existing copies
+and alleged camera-backed filesystem permissions. These were rejected against
+the no-overwrite and offline storage tests. Their observations are not a
+substitute for the real tests.
+
+## Camera integration
+
+The offline app intentionally has no device discovery, selector changes,
+download or upload controls. The separately compiled WpdProbe candidate has a
+pure synthetic self-test and a read-only identity mode for a later physical
+test. It does not provide PTP recipe transfer. See WpdProbe/README.md.

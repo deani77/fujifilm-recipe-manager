@@ -112,5 +112,39 @@ final class WindowsStorageTests: XCTestCase {
         XCTAssertEqual(try RecipeDocument(data: Data(contentsOf: url)), RecipeDocument())
     }
 
+
+    func testIndependentProcessCannotOpenHeldLockThenCanOpen() throws {
+        let dir = try root()
+        let lock = dir.appendingPathComponent("library.json.lock")
+        func attempt() throws -> Int32 {
+            let process = Process()
+            let windows = try XCTUnwrap(ProcessInfo.processInfo.environment["SystemRoot"])
+            process.executableURL = URL(fileURLWithPath: windows)
+                .appendingPathComponent("System32/WindowsPowerShell/v1.0/powershell.exe")
+            process.arguments = ["-NoProfile", "-NonInteractive", "-Command",
+                "try { $f=[IO.File]::Open($env:RECIPE_TEST_LOCK,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None); $f.Dispose(); exit 0 } catch [IO.IOException] { exit 11 } catch { exit 12 }"]
+            var env = ProcessInfo.processInfo.environment
+            env["RECIPE_TEST_LOCK"] = lock.path.replacingOccurrences(of: "/", with: "\\")
+            if env["RECIPE_TEST_LOCK"]?.hasPrefix("\\") == true { env["RECIPE_TEST_LOCK"]?.removeFirst() }
+            process.environment = env
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus
+        }
+        try WindowsStorage.withLock(lock) { XCTAssertEqual(try attempt(), 11) }
+        XCTAssertEqual(try attempt(), 0)
+    }
+
+    func testHardLinkedLibraryRejected() throws {
+        let dir = try root()
+        let original = dir.appendingPathComponent("original.json")
+        let linked = dir.appendingPathComponent("linked.json")
+        let bytes = try RecipeDocument().encoded()
+        try bytes.write(to: original)
+        try FileManager.default.linkItem(at: original, to: linked)
+        XCTAssertThrowsError(try LibraryRepository(url: linked).load())
+        XCTAssertEqual(try Data(contentsOf: original), bytes)
+    }
+
 }
 #endif

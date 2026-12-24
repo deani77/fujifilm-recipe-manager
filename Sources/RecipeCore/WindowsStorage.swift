@@ -2,7 +2,7 @@
 import Foundation
 import WinStorage
 
-enum WindowsStorage {
+public enum WindowsStorage {
     static func path(_ url: URL) -> [UInt16] {
         var p = url.path.replacingOccurrences(of: "/", with: "\\")
         if p.hasPrefix("\\"), p.dropFirst().dropFirst().first == ":" { p.removeFirst() }
@@ -28,7 +28,7 @@ enum WindowsStorage {
         let code = path(url).withUnsafeBufferPointer { fr_check_regular($0.baseAddress) }
         guard code == 0 else { throw LibraryError.invalid("Unsafe Windows file (\(code))") }
     }
-    static func isPrivateDirectory(_ url: URL) -> Bool {
+    public static func isPrivateDirectory(_ url: URL) -> Bool {
         path(url).withUnsafeBufferPointer { fr_verify_private_directory($0.baseAddress) == 0 }
     }
     static func isPrivate(_ url: URL) -> Bool {
