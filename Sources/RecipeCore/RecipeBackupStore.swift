@@ -41,10 +41,15 @@ public struct RecipeBackupStore {
 
     public static func save(_ document: RecipeDocument, to url: URL) throws {
         let bytes = try document.encoded()
+        #if os(Windows)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try WindowsStorage.savePrivate(bytes, to: url)
+        #else
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
                                                attributes: [.posixPermissions: 0o700])
         try bytes.write(to: url, options: .withoutOverwriting)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        #endif
         guard try Data(contentsOf: url) == bytes else {
             throw LibraryError.invalid("the saved recipe backup could not be verified")
         }

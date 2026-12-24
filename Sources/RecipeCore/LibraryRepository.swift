@@ -1,5 +1,6 @@
 import Foundation
-#if canImport(Darwin)
+#if os(Windows)
+#elseif canImport(Darwin)
 import Darwin
 #else
 import Glibc
@@ -52,11 +53,15 @@ public final class LibraryRepository {
     private func withLock<T>(_ operation: () throws -> T) throws -> T {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let lock = url.appendingPathExtension("lock")
+        #if os(Windows)
+        return try WindowsStorage.withLock(lock, operation)
+        #else
         let fd = open(lock.path, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)
         guard fd >= 0 else { throw POSIXError(.EACCES) }
         defer { close(fd) }
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw LibraryError.conflict }
         defer { flock(fd, LOCK_UN) }
         return try operation()
+        #endif
     }
 }

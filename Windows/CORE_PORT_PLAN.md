@@ -50,3 +50,34 @@ post-creation ACL restriction or overclaimed unchanged test parity. Granite
 also exhausted its output budget. Those suggestions are not adopted blindly.
 The correctness gates above are based on existing source/tests and must be
 verified on a real Windows build before runtime changes are accepted.
+
+## Windows native verification (24 December 2026)
+
+Swift 6.4.4 (x86_64-unknown-windows-msvc), MSVC 14.44.35207 and SDK
+10.0.26100.0 compiled and ran a native smoke program. The unmodified package
+failed at the Glibc import. The Windows-only C adapter now provides an
+exclusive persistent lock and a no-overwrite backup file with a protected DACL
+at creation (current user and system only). It verifies the actual handle's
+DACL before writing, flushes and verifies the exact bytes. Existing POSIX code
+is retained. The equivalent Windows ACL check replaces only the POSIX mode
+assertion on Windows.
+
+Windows Swift tests: 58 passed, including 3 new Windows-only tests for
+held-lock contention and reuse, backup privacy and reparse rejection, and
+failure of the previous-copy operation preserving original bytes. Existing
+WPF fixture tests: 14 passed. The first Swift build emitted toolchain module
+warnings; the subsequent incremental build passed. The three local models
+reviewed the approach; their suggestions were checked against the real tests.
+
+The WPF preview is still read-only and does not yet call this Swift library.
+Mac and Windows should share RecipeCore, JSON schemas and design resources,
+but run separately with their own local storage and backups. The Windows UI
+may use a native layout while keeping the Mac app's visual quality and palette.
+
+Remaining gates before editing: fresh Mac/Linux regression tests, Windows
+directory ACL/path hardening (new directories currently inherit their parent
+ACL; backup files have private protected DACLs), independent-process contention
+and adversarial concurrent path replacement tests. The path checks are not a
+guarantee against malicious simultaneous directory substitution. Use only trusted
+local app-data storage. No physical camera or private recipe library has been
+accessed. Codex final review remains required before merging.
