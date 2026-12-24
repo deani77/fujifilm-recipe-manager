@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace FujifilmRecipeManager.WindowsPreview;
 
@@ -19,11 +20,17 @@ internal sealed class RecipeEditDialog : Window
     {
         Title=recipe is null?"Add recipe":"Edit recipe";Width=600;Height=720;MinWidth=420;MinHeight=400;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        Brush brush(string hex)=>(SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
+        if(!SystemParameters.HighContrast){Background=brush(WindowsPalette.Canvas);Foreground=brush(WindowsPalette.Text);}
         var root=new DockPanel{Margin=new Thickness(16)};
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
         var cancel=new Button{Content="Cancel",IsCancel=true,Padding=new Thickness(12,6,12,6)};
         var apply=new Button{Content="Apply to draft",IsDefault=true,Padding=new Thickness(12,6,12,6),Margin=new Thickness(8,0,0,0)};
         apply.Click+=(_,_)=>{if(string.IsNullOrWhiteSpace(name.Text)){MessageBox.Show(this,"Enter a recipe name.");return;}DialogResult=true;};
+        if(!SystemParameters.HighContrast) {
+            cancel.Background=brush(WindowsPalette.Light);cancel.Foreground=brush(WindowsPalette.Text);
+            apply.Background=brush(WindowsPalette.Accent);apply.Foreground=brush(WindowsPalette.Dark);
+        }
         buttons.Children.Add(cancel);buttons.Children.Add(apply);DockPanel.SetDock(buttons,Dock.Bottom);root.Children.Add(buttons);
         var fields=new StackPanel{Margin=new Thickness(0,0,12,12)};
         name.Text=recipe?.Name??"";
@@ -45,7 +52,12 @@ internal sealed class RecipeEditDialog : Window
         void Add(string label,TextBox box)
         {
             fields.Children.Add(new TextBlock{Text=label,Margin=new Thickness(0,8,0,3)});
-            box.Padding=new Thickness(6);fields.Children.Add(box);
+            box.Padding=new Thickness(6);
+            if(!SystemParameters.HighContrast) {
+                box.Background=brush(WindowsPalette.Surface);box.Foreground=brush(WindowsPalette.Text);
+                box.CaretBrush=brush(WindowsPalette.Text);box.BorderBrush=brush(WindowsPalette.Border);
+            }
+            fields.Children.Add(box);
         }
         void SetText(string key,TextBox box)
         {

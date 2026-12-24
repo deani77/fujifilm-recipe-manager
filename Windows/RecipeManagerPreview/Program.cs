@@ -29,13 +29,13 @@ internal sealed class PreviewWindow : Window
 {
     private static SolidColorBrush ColorBrush(string value) =>
         (SolidColorBrush)new BrushConverter().ConvertFromString(value)!;
-    private static Brush Canvas => SystemParameters.HighContrast ? SystemColors.WindowBrush : ColorBrush(SharedPresentation.canvas);
-    private static Brush Surface => SystemParameters.HighContrast ? SystemColors.WindowBrush : ColorBrush(SharedPresentation.panel);
-    private static Brush Ink => SystemParameters.HighContrast ? SystemColors.WindowTextBrush : ColorBrush(SharedPresentation.text);
-    private static Brush Muted => SystemParameters.HighContrast ? SystemColors.WindowTextBrush : ColorBrush(SharedPresentation.muted);
-    private static Brush Stroke => SystemParameters.HighContrast ? SystemColors.WindowTextBrush : ColorBrush(SharedPresentation.border);
-    private static Brush Teal => SystemParameters.HighContrast ? SystemColors.WindowTextBrush : ColorBrush(SharedPresentation.teal);
-    private static Brush Aqua => SystemParameters.HighContrast ? SystemColors.WindowBrush : ColorBrush(SharedPresentation.aqua);
+    private static Brush Canvas => SystemParameters.HighContrast ? SystemColors.WindowBrush : ColorBrush(WindowsPalette.Canvas);
+    private static Brush Surface => SystemParameters.HighContrast ? SystemColors.WindowBrush : ColorBrush(WindowsPalette.Surface);
+    private static Brush Ink => SystemParameters.HighContrast ? SystemColors.WindowTextBrush : ColorBrush(WindowsPalette.Text);
+    private static Brush Muted => SystemParameters.HighContrast ? SystemColors.WindowTextBrush : ColorBrush(WindowsPalette.Muted);
+    private static Brush Stroke => SystemParameters.HighContrast ? SystemColors.WindowTextBrush : ColorBrush(WindowsPalette.Border);
+    private static Brush Teal => SystemParameters.HighContrast ? SystemColors.WindowTextBrush : ColorBrush(WindowsPalette.Main);
+    private static Brush Aqua => SystemParameters.HighContrast ? SystemColors.WindowBrush : ColorBrush(WindowsPalette.Hero);
     private readonly TextBox search = new() { Padding = new Thickness(10, 8, 10, 8), FontSize = 13, MinHeight = 36 };
     private readonly ListBox results = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock count = new();
@@ -64,32 +64,33 @@ internal sealed class PreviewWindow : Window
         BorderThickness=new Thickness(1), CornerRadius=new CornerRadius(radius)
     };
     private static BitmapImage AppArtwork() => new(new Uri("pack://application:,,,/Assets/AppIcon.png"));
-    private static Button Action(string caption)
+    private static Button Action(string caption, bool primary=false)
     {
         var b = new Button { Content=caption, Padding=new Thickness(17, 9, 17, 9), FontSize=13, FontWeight=FontWeights.SemiBold, MinHeight=36 };
         if (!SystemParameters.HighContrast)
         {
-            b.Background=ColorBrush(SharedPresentation.turquoise);
-            b.Foreground=ColorBrush(SharedPresentation.teal);
-            b.BorderBrush=ColorBrush(SharedPresentation.teal);
-            b.Template=(ControlTemplate)XamlReader.Parse("""
+            b.Background=ColorBrush(WindowsPalette.ButtonFill(primary));
+            b.Foreground=ColorBrush(WindowsPalette.Dark);
+            b.BorderBrush=ColorBrush(WindowsPalette.Dark);
+            b.Template=(ControlTemplate)XamlReader.Parse(WindowsPalette.Apply("""
                 <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
                   <Border x:Name="body" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
                     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                   </Border>
                   <ControlTemplate.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="body" Property="Background" Value="#82CFCB"/></Trigger>
-                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="body" Property="BorderBrush" Value="#F208B8"/><Setter TargetName="body" Property="BorderThickness" Value="2"/></Trigger>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="body" Property="Background" Value="@hover@"/></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="body" Property="BorderBrush" Value="@main@"/><Setter TargetName="body" Property="BorderThickness" Value="2"/></Trigger>
                     <Trigger Property="IsPressed" Value="True"><Setter TargetName="body" Property="Opacity" Value="0.8"/></Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="body" Property="Background" Value="@row@"/><Setter TargetName="body" Property="BorderBrush" Value="@border@"/><Setter Property="Foreground" Value="@main@"/></Trigger>
                   </ControlTemplate.Triggers>
                 </ControlTemplate>
-                """);
+                """));
         }
         return b;
     }
     internal PreviewWindow()
     {
-        Title = "Fujifilm Recipe Manager · Windows preview";
+        Title = "Fujifilm Recipe Manager | Windows Petrol Blue Light - Minimal Rose";
         Icon = AppArtwork(); Width = 1160; Height = 800; MinWidth=1120; MinHeight=600;
         Background=Canvas; Foreground=Ink; FontFamily = new FontFamily("Segoe UI");
         UseLayoutRounding=true; SnapsToDevicePixels=true; WindowStartupLocation=WindowStartupLocation.CenterScreen;
@@ -114,11 +115,11 @@ internal sealed class PreviewWindow : Window
         fresh.Click+=async (_,_)=>await NewDocument();tools.Children.Add(fresh);
         var import=Action("_Import");
         import.Click+=async (_,_)=>await Import();tools.Children.Add(import);
-        var save=Action("_Save copy");
+        var save=Action("_Save copy",true);
                 save.Click+=async (_,_)=>await SaveCopy();tools.Children.Add(save);
         var local=Action("My library");
         local.Click+=async (_,_)=>await OpenLocal();tools.Children.Add(local);
-        saveLocalButton=Action("Save library");
+        saveLocalButton=Action("Save library",true);
         saveLocalButton.IsEnabled=false;saveLocalButton.Click+=async (_,_)=>await SaveLocal();tools.Children.Add(saveLocalButton);
         Grid.SetColumn(tools,2);header.Children.Add(tools);
         var top=new Border{Background=Surface,BorderBrush=Stroke,BorderThickness=new Thickness(0,0,0,1),Child=header};
@@ -136,24 +137,24 @@ internal sealed class PreviewWindow : Window
         sidebarHeader.Children.Add(Text("Recipes",23,Ink,true));
         restoreButton=Action("Restore backup");restoreButton.IsEnabled=false;restoreButton.Click+=async (_,_)=>await RestoreBackup();sidebarHeader.Children.Add(restoreButton);
         var hint=Text("Find by name, author or setting",12,Muted);hint.Margin=new Thickness(0,4,0,8);sidebarHeader.Children.Add(hint);
-        search.Background=Surface;search.Foreground=Ink;search.BorderBrush=Stroke;
+        search.Background=Canvas;search.Foreground=Ink;search.CaretBrush=Ink;search.BorderBrush=Stroke;
         AutomationProperties.SetName(search,"Search recipes");sidebarHeader.Children.Add(search);
         DockPanel.SetDock(sidebarHeader,Dock.Top);left.Children.Add(sidebarHeader);
         count.FontSize=12;count.Foreground=Muted;count.Margin=new Thickness(0,12,0,0);count.TextWrapping=TextWrapping.Wrap;
         DockPanel.SetDock(count,Dock.Bottom);left.Children.Add(count);
         AutomationProperties.SetName(results,"Recipe library");
-        results.ItemTemplate=(DataTemplate)XamlReader.Parse("""
+        results.ItemTemplate=(DataTemplate)XamlReader.Parse(WindowsPalette.Apply("""
             <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
               <StackPanel Margin="4,4">
                 <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 <TextBlock Text="{Binding Simulation}" FontSize="12" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
               </StackPanel>
             </DataTemplate>
-            """);
+            """));
         if(!SystemParameters.HighContrast)
         {
             results.Foreground=Ink;
-            results.ItemContainerStyle=(Style)XamlReader.Parse("""
+            results.ItemContainerStyle=(Style)XamlReader.Parse(WindowsPalette.Apply("""
               <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="ListBoxItem">
                 <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                 <Setter Property="Margin" Value="0,3,0,3"/>
@@ -161,19 +162,19 @@ internal sealed class PreviewWindow : Window
                 <Setter Property="Template">
                   <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                      <Border x:Name="row" Background="#F2F7F6" BorderBrush="#BCD0CC" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                      <Border x:Name="row" Background="@row@" BorderBrush="@border@" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
                       </Border>
                       <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="#DFE9E6"/></Trigger>
-                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="row" Property="Background" Value="#08E8DE"/><Setter Property="Foreground" Value="#035955"/><Setter TargetName="row" Property="BorderBrush" Value="#035955"/></Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="row" Property="BorderBrush" Value="#F208B8"/><Setter TargetName="row" Property="BorderThickness" Value="2"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="@hover@"/></Trigger>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="row" Property="Background" Value="@light@"/><Setter Property="Foreground" Value="@dark@"/><Setter TargetName="row" Property="BorderBrush" Value="@dark@"/></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="row" Property="BorderBrush" Value="@main@"/><Setter TargetName="row" Property="BorderThickness" Value="2"/></Trigger>
                       </ControlTemplate.Triggers>
                     </ControlTemplate>
                   </Setter.Value>
                 </Setter>
               </Style>
-              """);
+              """));
         }
         ScrollViewer.SetHorizontalScrollBarVisibility(results,ScrollBarVisibility.Disabled);
         left.Children.Add(results);
@@ -208,7 +209,7 @@ internal sealed class PreviewWindow : Window
         try { await operation(); }
         catch(Exception e)
         {
-            status.Foreground=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(SharedPresentation.error);
+            status.Foreground=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(WindowsPalette.Error);
             status.Text="Operation failed; draft unchanged. "+(e is JsonException?"Malformed JSON.":e.Message);
         }
         finally { busy=false; }
@@ -361,7 +362,7 @@ internal sealed class PreviewWindow : Window
         }
         var lead=new StackPanel();
         var eyebrow=new StackPanel{Orientation=Orientation.Horizontal};
-        eyebrow.Children.Add(new Ellipse{Width=7,Height=7,Fill=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(SharedPresentation.pink),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)});
+        eyebrow.Children.Add(new Ellipse{Width=7,Height=7,Fill=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(WindowsPalette.Accent),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)});
         eyebrow.Children.Add(Text(sample.Visibility==Visibility.Visible?"SYNTHETIC DEMO RECIPE":"RECIPE LIBRARY",12,Teal,true));
         lead.Children.Add(eyebrow);
         var name=Text(recipe.Name,32,Teal,true);name.Margin=new Thickness(0,12,0,6);lead.Children.Add(name);

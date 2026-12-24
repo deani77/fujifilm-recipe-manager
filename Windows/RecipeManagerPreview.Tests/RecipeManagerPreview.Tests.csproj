@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../RecipeManagerPreview/RecipeLibrary.cs" Link="RecipeLibrary.cs" />
     <Compile Include="../RecipeManagerPreview/RecipeCoreBridge.cs" Link="RecipeCoreBridge.cs" />
+    <Compile Include="../RecipeManagerPreview/WindowsPalette.cs" Link="WindowsPalette.cs" />
   </ItemGroup>
 </Project>

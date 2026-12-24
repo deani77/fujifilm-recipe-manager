@@ -98,4 +98,27 @@ if(Environment.GetEnvironmentVariable("RECIPE_BRIDGE_EXE") is string executable)
     }
     finally { Directory.Delete(folder,true); }
 }
+static double Lum(string hex)
+{
+    double linear(int offset) {
+        var s=Convert.ToInt32(hex.Substring(offset,2),16)/255.0;
+        return s<=0.04045?s/12.92:Math.Pow((s+0.055)/1.055,2.4);
+    }
+    return 0.2126*linear(1)+0.7152*linear(3)+0.0722*linear(5);
+}
+static double Contrast(string a,string b) {
+    var x=Lum(a);var y=Lum(b);return (Math.Max(x,y)+0.05)/(Math.Min(x,y)+0.05);
+}
+Check(WindowsPalette.Main=="#193D49" && WindowsPalette.Accent=="#F2539C" &&
+    WindowsPalette.Light=="#9BC2CF" && WindowsPalette.Dark=="#0A171C","approved Windows palette exact");
+Check(Contrast(WindowsPalette.Text,WindowsPalette.Surface)>=4.5 &&
+    Contrast(WindowsPalette.Main,WindowsPalette.Hero)>=4.5 &&
+    Contrast(WindowsPalette.Muted,WindowsPalette.Canvas)>=4.5 &&
+    Contrast(WindowsPalette.Error,WindowsPalette.Surface)>=4.5,
+    "light surfaces, petrol text, and error labels meet 4.5:1 contrast");
+Check(Contrast(WindowsPalette.Dark,WindowsPalette.Accent)>=4.5 &&
+    Contrast(WindowsPalette.Dark,WindowsPalette.Light)>=4.5 &&
+    Contrast(WindowsPalette.Text,WindowsPalette.Hover)>=4.5,
+    "rose action and blue selection text meet 4.5:1 contrast");
+Check(WindowsPalette.ButtonFill(false)==WindowsPalette.Light && WindowsPalette.ButtonFill(true)==WindowsPalette.Accent, "rose restricted to primary save buttons");
 Console.WriteLine($"{passed} checks passed.");
