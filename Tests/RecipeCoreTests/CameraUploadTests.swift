@@ -79,6 +79,45 @@ final class CameraUploadTests: XCTestCase {
         XCTAssertEqual(command.outData,SimulatedCamera.name("New Look"))
     }
 
+    func testEveryDestinationAndOriginalSelectorRoundTripPreservesAllBanks() async throws {
+        for original: UInt16 in 1...4 {
+            for target: UInt16 in 1...4 {
+                let camera = SimulatedCamera()
+                camera.selector = original
+                // Distinct values expose accidental copying between banks.
+                for slot: UInt16 in 1...4 { camera.banks[slot]![.clarity] = SimulatedCamera.word((slot - 1) * 10) }
+                let baseline = camera.snapshots
+                var saves = 0
+                let incoming = recipe(["clarity": .number(-1)])
+                let preview = try CameraUploadPlanner.prepare(recipe: incoming, target: target, baseline: baseline)
+                try await CameraBankWriter.upload(preview, identity: identity, saveBaseline: { banks in
+                    XCTAssertEqual(banks, baseline); saves += 1
+                }) { try camera.exchange($0) }
+                XCTAssertEqual(camera.selector, original)
+                XCTAssertEqual(try FujifilmPropertyValue.decode(camera.banks[target]![.name]!, for: .name), .name("New Look"))
+                XCTAssertEqual(camera.recipeWrites.count, 2)
+                XCTAssertTrue(camera.recipeWrites.allSatisfy { $0.0 == target })
+                XCTAssertEqual(camera.banks[target]?[.clarity], SimulatedCamera.word(UInt16(bitPattern: -10)))
+                for slot: UInt16 in 1...4 where slot != target {
+                    XCTAssertEqual(camera.banks[slot], baseline[Int(slot - 1)].values)
+                }
+
+                let testState = camera.snapshots
+                var restoration = recipe(["clarity": .number(Decimal(target - 1))])
+                restoration.name = "Old C\(target)"
+                let restore = try CameraUploadPlanner.prepare(recipe: restoration, target: target, baseline: testState)
+                try await CameraBankWriter.upload(restore, identity: identity, saveBaseline: { banks in
+                    XCTAssertEqual(banks, testState); saves += 1
+                }) { try camera.exchange($0) }
+                XCTAssertEqual(camera.recipeWrites.count, 4)
+                XCTAssertEqual(saves, 2)
+                XCTAssertEqual(camera.selector, original)
+                XCTAssertTrue(camera.recipeWrites.allSatisfy { $0.0 == target })
+                XCTAssertEqual(camera.snapshots, baseline, "Round trip target C\(target), original C\(original)")
+            }
+        }
+    }
+
     func testEnumSettingsPreserveWireValuesAcrossUploadAndDownload() async throws {
         let camera = SimulatedCamera()
         let parameters: [String: JSONValue] = [
@@ -185,6 +224,63 @@ final class CameraUploadTests: XCTestCase {
             XCTFail("Expected collateral change failure")
         } catch { XCTAssertTrue(error.localizedDescription.contains("Final bank comparison failed")) }
         XCTAssertEqual(camera.selector,2)
+    }
+
+    func testReadbackErrorStopsWritesAndReportsSelectorRecoveryAccurately() async throws {
+        for refuseRestoration in [false, true] {
+            let camera = SimulatedCamera()
+            let baseline = camera.snapshots
+            let preview = try CameraUploadPlanner.prepare(recipe: recipe(["sharpness": .number(2)]), target: 4, baseline: baseline)
+            var saved = false
+            var injected = false
+            do {
+                try await CameraBankWriter.upload(preview, identity: identity, saveBaseline: { banks in
+                    XCTAssertEqual(banks, baseline); saved = true
+                }) { command in
+                    if case .write = command { XCTAssertTrue(saved) }
+                    if !injected, !camera.recipeWrites.isEmpty, command == .bank(.read(.name)) {
+                        injected = true
+                        if refuseRestoration { camera.ignoreTargetSelect = 2 }
+                        throw CameraImportError.invalid("Synthetic property read failure")
+                    }
+                    return try camera.exchange(command)
+                }
+                XCTFail("Expected readback failure")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains("Synthetic property read failure"))
+                XCTAssertTrue(error.localizedDescription.contains(refuseRestoration ? "restoration UNCONFIRMED" : "original selector restored"))
+            }
+            XCTAssertTrue(injected)
+            XCTAssertEqual(camera.recipeWrites.count, 1)
+            XCTAssertEqual(camera.recipeWrites.first?.0, 4)
+            XCTAssertEqual(camera.selector, refuseRestoration ? 4 : 2)
+            XCTAssertEqual(camera.banks[4]?[.sharpness], baseline[3].values[.sharpness])
+            for slot: UInt16 in 1...3 { XCTAssertEqual(camera.banks[slot], baseline[Int(slot - 1)].values) }
+        }
+    }
+
+    func testDisconnectBeforeImmediateReadbackSendsNoFurtherCommands() async throws {
+        let camera = SimulatedCamera()
+        let baseline = camera.snapshots
+        let preview = try CameraUploadPlanner.prepare(recipe: recipe(["clarity": .number(-1)]), target: 4, baseline: baseline)
+        var saved = false
+        do {
+            try await CameraBankWriter.upload(preview, identity: identity, saveBaseline: { banks in
+                XCTAssertEqual(banks, baseline); saved = true
+            }) { command in
+                if case .write = command { XCTAssertTrue(saved) }
+                let result = try camera.exchange(command)
+                if case .write = command { camera.usable = false }
+                return result
+            }
+            XCTFail("Expected unconfirmed selector restoration")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("restoration UNCONFIRMED")) }
+        XCTAssertEqual(camera.recipeWrites.count, 1)
+        XCTAssertEqual(camera.rejectedAfterInvalidation, 2)
+        XCTAssertEqual(camera.submitted.last, .write(camera.recipeWrites[0].1))
+        XCTAssertEqual(camera.selector, 4)
+        XCTAssertEqual(camera.banks[4]?[.clarity], baseline[3].values[.clarity])
+        for slot: UInt16 in 1...3 { XCTAssertEqual(camera.banks[slot], baseline[Int(slot - 1)].values) }
     }
 
     func testInvalidatedTransportCannotRetryOrRestoreAfterTimedOutWrite() async throws {
