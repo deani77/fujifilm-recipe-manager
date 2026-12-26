@@ -4,10 +4,20 @@ import PackageDescription
 var products: [Product] = [
     .library(name: "RecipeCore", targets: ["RecipeCore"])
 ]
+var coreDependencies: [Target.Dependency] = []
+#if os(Windows)
+coreDependencies.append("WinStorage")
+#endif
 var targets: [Target] = [
-    .target(name: "RecipeCore"),
+    .target(name: "RecipeCore", dependencies: coreDependencies),
     .testTarget(name: "RecipeCoreTests", dependencies: ["RecipeCore"], resources: [.copy("Fixtures")])
 ]
+
+#if os(Windows)
+targets.append(.target(name: "WinStorage", linkerSettings: [.linkedLibrary("Advapi32")]))
+products.append(.executable(name: "RecipeWindowsBridge", targets: ["RecipeWindowsBridge"]))
+targets.append(.executableTarget(name: "RecipeWindowsBridge", dependencies: ["RecipeCore"]))
+#endif
 
 #if os(macOS)
 products += [

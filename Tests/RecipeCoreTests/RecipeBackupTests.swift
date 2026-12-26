@@ -20,8 +20,12 @@ final class RecipeBackupTests: XCTestCase {
         XCTAssertEqual(entries.map { $0.url.lastPathComponent }, [url.lastPathComponent])
         XCTAssertEqual(try RecipeBackupStore.read(entries[0].url), doc)
         XCTAssertEqual(entries.first?.kind, .download)
+        #if os(Windows)
+        XCTAssertTrue(WindowsStorage.isPrivate(url))
+        #else
         let permissions = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber
         XCTAssertEqual(permissions?.intValue, 0o600)
+        #endif
     }
 
     func testNeverOverwritesAnExistingRecoveryFileAndFailsOnUnwritableDestination() throws {

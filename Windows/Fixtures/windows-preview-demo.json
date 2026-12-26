@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "collectionNote": "Synthetic examples for Windows UI preview only; not recommended or actual camera recipes.",
+  "recipes": [
+    {
+      "id": "00000000-0000-0000-0000-000000000101",
+      "name": "Sample · Daylight",
+      "author": "Synthetic demo",
+      "notes": "Illustrative data for visual testing only.",
+      "parameters": {
+        "filmSimulation": "Provia",
+        "grainStrength": "Weak",
+        "grainSize": "Small",
+        "colorChrome": "Off",
+        "colorChromeBlue": "Off",
+        "whiteBalance": "Daylight",
+        "wbShiftRed": 0,
+        "wbShiftBlue": 0,
+        "dynamicRange": "Auto",
+        "dynamicRangePriority": "Off",
+        "highlight": -1,
+        "shadow": 0,
+        "color": 1,
+        "sharpness": 0,
+        "highISONoiseReduction": -2,
+        "clarity": 0
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000102",
+      "name": "Sample · Street",
+      "author": "Synthetic demo",
+      "parameters": {
+        "filmSimulation": "Classic Chrome",
+        "grainStrength": "Off",
+        "whiteBalance": "Auto",
+        "dynamicRange": "Auto",
+        "highlight": -1.5,
+        "shadow": 1,
+        "color": 0,
+        "sharpness": 0
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000103",
+      "name": "Sample · Portrait",
+      "author": "Synthetic demo",
+      "parameters": {
+        "filmSimulation": "Astia",
+        "whiteBalance": "Auto Ambience Priority",
+        "highlight": -0.5,
+        "shadow": -1,
+        "color": 0,
+        "clarity": 0
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000104",
+      "name": "Sample · Monochrome",
+      "author": "Synthetic demo",
+      "parameters": {
+        "filmSimulation": "Acros",
+        "grainStrength": "Weak",
+        "grainSize": "Small",
+        "highlight": -1,
+        "shadow": 1,
+        "sharpness": 0,
+        "futureParameter": {
+          "illustration": true
+        }
+      }
+    }
+  ]
+}

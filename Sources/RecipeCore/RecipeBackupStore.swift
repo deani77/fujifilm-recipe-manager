@@ -25,7 +25,13 @@ public struct RecipeBackup: Identifiable {
 /// Existing upload-snapshots remain discoverable; no migration or pruning is needed.
 public struct RecipeBackupStore {
     public let root: URL
-    public init(root: URL) { self.root = root.standardizedFileURL.resolvingSymlinksInPath() }
+    public init(root: URL) {
+        #if os(Windows)
+        self.root = root.standardizedFileURL
+        #else
+        self.root = root.standardizedFileURL.resolvingSymlinksInPath()
+        #endif
+    }
 
     public func newURL(kind: RecipeBackupKind) -> URL {
         root.appendingPathComponent(kind.rawValue)
@@ -41,6 +47,9 @@ public struct RecipeBackupStore {
 
     public static func save(_ document: RecipeDocument, to url: URL) throws {
         let bytes = try document.encoded()
+        #if os(Windows)
+        try WindowsStorage.savePrivate(bytes, to: url)
+        #else
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
                                                attributes: [.posixPermissions: 0o700])
         try bytes.write(to: url, options: .withoutOverwriting)
@@ -48,6 +57,7 @@ public struct RecipeBackupStore {
         guard try Data(contentsOf: url) == bytes else {
             throw LibraryError.invalid("the saved recipe backup could not be verified")
         }
+        #endif
     }
 
     public func entries() throws -> [RecipeBackup] {
