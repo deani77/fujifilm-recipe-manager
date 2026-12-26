@@ -1,7 +1,9 @@
-# Stage 2: Windows shared-core compatibility
+# Historical Stage 2: Windows shared-core compatibility
 
-The native WPF preview remains read-only until the existing Swift RecipeCore can
-be exercised on a Windows host. Do not substitute the prototype parser for
+This document records the initial port plan and earlier validation gates.
+The later offline editor and C1–C4 download implementation are documented in
+README.md. At the initial stage, the native WPF preview remained read-only until
+the existing Swift RecipeCore could be exercised on a Windows host. Do not substitute the prototype parser for
 authoritative writes or weaken the Mac/Linux paths.
 
 ## First build gate

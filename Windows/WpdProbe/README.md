@@ -1,6 +1,9 @@
 # Windows Portable Devices identity probe (not connected/tested on hardware)
 
-This separate development utility is not launched by the Windows recipe app.
+This separate development utility (probe.cpp, WpdRecipeProbe.exe) is not
+launched by the Windows recipe app. It is distinct from download.cpp
+(WpdDownload.exe), the app's explicitly confirmed C1–C4 download helper
+documented in ../README.md. The identity probe remains read-only.
 The only operation available with hardware is a read-only WPD identity query;
 no vendor commands, settings writes, selector changes, photo reads or uploads.
 It refuses ambiguous matches and requires the observed X-M5 USB VID/PID and
