@@ -2,7 +2,7 @@
 
 An offline-first macOS recipe notebook built with Swift and SwiftUI, initially targeting the Fujifilm X-M5. Create, edit, search, duplicate, import and export recipes on your Mac. No account or internet connection is required.
 
-**Offline library and tested X-M5 firmware 1.30 C1–C4 download, with experimental chosen-slot upload.** The sandboxed app passed repeated downloads, a name-only upload/restoration and a bounded Clarity upload/restoration. Restored-name persistence passed after an owner-reported power cycle and fresh readback. Native disconnect/error tests remain pending. Download changes only the edit-bank selector and restores its original value; it does not write recipe settings.
+**Offline library and tested X-M5 firmware 1.30 C1–C4 download, with experimental chosen-slot upload.** The sandboxed app passed repeated downloads, a name-only upload/restoration and a bounded Clarity upload/restoration. Restored-name persistence passed after an owner-reported power cycle and fresh readback. Native USB disconnect/error validation remains pending; synthetic regression tests are not evidence of physical failure behaviour. Download changes only the edit-bank selector and restores its original value; it does not write recipe settings.
 
 ## Build and run
 

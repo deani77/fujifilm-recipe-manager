@@ -14,3 +14,17 @@ captures/
 *.raf
 *.log
 dist/
+# Recovery and signing data must never be committed.
+camera-downloads/
+upload-snapshots/
+library-snapshots/
+import-snapshots/
+library.json
+*.previous
+.env
+.env.*
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
