@@ -87,7 +87,8 @@ struct LibraryView: View {
                         .disabled(!model.canEdit || selected == nil)
                     Spacer()
                     Image(systemName: "internaldrive").foregroundStyle(RecipeTheme.muted)
-                    Text("Offline library").font(.caption).foregroundStyle(RecipeTheme.muted)
+                    Text("Local library").font(.caption).foregroundStyle(RecipeTheme.muted)
+                        .help("Recipes stay on this Mac. Camera connection is required only for transfers.")
                 }.padding(12).background(RecipeTheme.panel)
             }.navigationTitle("Recipes").navigationSplitViewColumnWidth(min: 230, ideal: 280)
         } detail: {
@@ -145,29 +146,59 @@ struct LibraryView: View {
         .recipeSurface()
         .frame(minWidth: 1050, minHeight: 700)
         .toolbar {
-            Button("New recipe", systemImage: "plus") { editing = Recipe() }.buttonStyle(RecipePrimaryButtonStyle()).disabled(!model.canEdit)
-            Menu("Library", systemImage: "folder") {
-                Button("Import JSON…") { model.importDocument() }.disabled(!model.canEdit)
-                Button("Export library…") { model.exportDocument() }.disabled(!model.canEdit)
-                Button("Recipe backups…") { showBackups = true }.disabled(model.isBusy)
-                Button("Resolve duplicate names…") { model.resolveDuplicateNames() }
-                    .disabled(!model.canEdit || !model.document.hasDuplicateNames)
-                Button("Camera compatibility…") { showCompatibility = true }.disabled(model.isBusy)
-                Divider()
-                Button("Reload from disk") { model.reload() }.disabled(model.isBusy)
-            }
-            .accessibilityLabel("Library")
-            .help("Import, export or reload your recipe library")
-            Button("Download C1–C4", systemImage: "arrow.down.to.line") { confirmDownload = true }
-                .disabled(!model.canEdit || editing != nil)
-                .confirmationDialog("Download C1–C4 from the camera?", isPresented: $confirmDownload, titleVisibility: .visible) {
-                    Button("Download C1–C4") { model.downloadCameraRecipes() }
-                } message: {
-                    Text("Connect one X-M5 in USB RAW CONV./BACKUP RESTORE mode and keep an untouched official settings backup. The app cycles through the edit slots and restores the original selection.")
+            // Keep native macOS toolbar controls and existing library persistence.
+            // Related actions are grouped without importing Windows-only storage or USB code.
+            ToolbarItemGroup(placement: .automatic) {
+                Button("New recipe", systemImage: "plus") { editing = Recipe() }
+                    .buttonStyle(RecipePrimaryButtonStyle())
+                    .help("Create a recipe in your local library")
+                    .disabled(!model.canEdit)
+                Menu("Recipe files", systemImage: "folder") {
+                    Button("Import JSON…") { model.importDocument() }
+                        .help("Add recipes from a Recipe Manager JSON file")
+                        .disabled(!model.canEdit)
+                    Button("Export library…") { model.exportDocument() }
+                        .help("Save a separate JSON copy of the library")
+                        .disabled(!model.canEdit)
                 }
-            Button("Camera inspector", systemImage: "camera") { showInspector = true }
-                .disabled(model.isBusy || editing != nil)
+                .accessibilityLabel("Recipe files")
+                .help("Import and export recipe JSON files")
+            }
+            ToolbarItem(placement: .automatic) {
+                Menu("Library", systemImage: "books.vertical") {
+                    Button("Recipe backups…") { showBackups = true }
+                        .help("View and recover local recipe-library backups")
+                        .disabled(model.isBusy)
+                    Button("Resolve duplicate names…") { model.resolveDuplicateNames() }
+                        .disabled(!model.canEdit || !model.document.hasDuplicateNames)
+                    Divider()
+                    Button("Reload from disk") { model.reload() }
+                        .help("Reload the persistent Mac library")
+                        .disabled(model.isBusy)
+                }
+                .accessibilityLabel("Library")
+                .help("Manage the local library, backups and duplicate names")
+            }
+            ToolbarItemGroup(placement: .automatic) {
+                Button("Download C1–C4", systemImage: "arrow.down.to.line") { confirmDownload = true }
+                    .help("Retrieve the four custom recipes from an X-M5")
+                    .disabled(!model.canEdit || editing != nil)
+                    .confirmationDialog("Download C1–C4 from the camera?", isPresented: $confirmDownload, titleVisibility: .visible) {
+                        Button("Download C1–C4") { model.downloadCameraRecipes() }
+                    } message: {
+                        Text("Connect one X-M5 in USB RAW CONV./BACKUP RESTORE mode and keep an untouched official settings backup. The app cycles through the edit slots and restores the original selection.")
+                    }
+                Menu("Camera", systemImage: "camera") {
+                    Button("Camera inspector", systemImage: "camera") { showInspector = true }
+                        .disabled(model.isBusy || editing != nil)
+                    Button("Camera compatibility…") { showCompatibility = true }
+                        .disabled(model.isBusy)
+                }
+                .accessibilityLabel("Camera")
+                .help("Inspect a camera or review compatibility information")
+            }
         }
+
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 4) {
                 if model.document.hasDuplicateNames {
