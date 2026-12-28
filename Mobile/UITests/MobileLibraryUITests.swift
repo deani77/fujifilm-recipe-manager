@@ -84,7 +84,9 @@ extension MobileLibraryUITests {
         screenshot.name = "Petrol mobile camera screen"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        XCTAssertTrue(app.staticTexts["Recipe upload remains disabled."].exists)
+        XCTAssertTrue(app.staticTexts["Upload preview only. Recipe writes to the camera remain disabled until physical validation."].exists)
+        XCTAssertFalse(app.buttons["preview-usb-upload"].exists)
+        XCTAssertFalse(app.buttons["upload-disabled"].exists)
         let backup = app.buttons["backup-usb-banks"]
         XCTAssertTrue(backup.exists)
         backup.tap()

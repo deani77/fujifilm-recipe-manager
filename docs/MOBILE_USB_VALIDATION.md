@@ -48,3 +48,35 @@ stop and confirm camera state before another attempt.
   physical backup/import on iPhone and other cameras remains unverified.
 - PC Qwen, Gemma and Granite local review followed by final Codex review
   approved the Build 9 test package. Hosted CI and merge approval are separate.
+
+## Mobile upload preparation — development stage
+
+The iPhone/iPad flow can prepare a destination preview only after an explicit
+C1–C4 backup is read successfully, the original selector is restored, the session
+is closed, and the backup is saved locally. The in-memory complete raw snapshot
+is separate from imported recipe JSON. The existing core planner validates
+recipe names, values, dependency order, supported properties, and C1–C4 target.
+Each preview shows current versus proposed mapped values and does not issue PTP
+commands. Changing recipe or slot discards the preview; a new scan, disconnect,
+or closing/backgrounding the connection sheet invalidates the source.
+
+A transport-injected single-use execution guard is implemented for offline
+synthetic tests. It requires the exact draft identifier, target, matching
+connection token and identity, official backup acknowledgement and JPEG
+still-slot confirmation. The shared desktop writer re-reads all banks, rejects
+drift, saves a private verified before-upload snapshot, checks each write and
+unrelated banks, and restores the original selector. Cooperative cancellation
+rejects subsequent recipe writes without suppressing selector recovery. No
+automatic recipe rollback is attempted; recovery requires a separate confirmed
+operation and fresh preview.
+
+**The native iOS write adapter and live upload action remain disabled.** An
+identity token does not prove physical continuity by itself. Future device
+integration must bind it to the same live USB camera object, handle timeout and
+disconnect invalidation, require exclusive session ownership and confirmed
+closure, and never report success before that closure. Given the Build 9
+rediscovery limitation, test a fresh iPhone direct backup and a single-session
+preview/confirmation strategy before actual writes. Start only with an owner-
+approved expendable JPEG still C-slot, untouched official settings backup,
+one mapped setting, independent four-bank comparison and explicitly approved
+restoration. No physical write has been performed by this mobile development stage.

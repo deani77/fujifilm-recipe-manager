@@ -29,13 +29,19 @@ final class FixedUSBBackupTransport: MobileBackupTransport {
 /// Reads the four recipe banks using the shared reader. Cancelling never
 /// cancels its restoration sleep: it sets a flag to stop normal reads so the
 /// original selector can be restored once, provided the transport is usable.
+struct MobileCameraBackupResult {
+    let document: RecipeDocument
+    let identity: CameraIdentity
+    let banks: [CameraBankSnapshot]
+}
+
 @MainActor
 final class MobileCameraBackup {
     private enum Phase { case idle, opening, reading, closing, finished }
     private struct Reply { let data: Data; let response: Data }
     private var phase: Phase = .idle
     private let transport: MobileBackupTransport
-    private var completion: ((Result<RecipeDocument, Error>) -> Void)?
+    private var completion: ((Result<MobileCameraBackupResult, Error>) -> Void)?
     private var timer: Task<Void, Never>?
     private var transaction: UInt32 = 0
     private var generation = UUID()
@@ -44,7 +50,7 @@ final class MobileCameraBackup {
     private var cancelled = false
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
-    init(transport: MobileBackupTransport, completion: @escaping (Result<RecipeDocument, Error>) -> Void) {
+    init(transport: MobileBackupTransport, completion: @escaping (Result<MobileCameraBackupResult, Error>) -> Void) {
         self.transport = transport; self.completion = completion
     }
 
@@ -140,11 +146,11 @@ final class MobileCameraBackup {
             let banks = try await CameraBankReader.read(identity: identity, shouldCancel: { await MainActor.run { self.cancelled } }) { try await self.exchange($0) }
             guard banks.map(\.bank) == [1,2,3,4], !cancelled else { throw CameraImportError.invalid("Backup stopped; original selector restored") }
             let document = try CameraRecipeDocument.make(identity: identity, banks: banks)
-            close(.success(document))
+            close(.success(MobileCameraBackupResult(document: document, identity: identity, banks: banks)))
         } catch { close(.failure(error)) }
     }
 
-    private func close(_ result: Result<RecipeDocument, Error>) {
+    private func close(_ result: Result<MobileCameraBackupResult, Error>) {
         guard phase == .reading else { return }
         phase = .closing; usable = false; timer?.cancel(); timer = nil
         deadline { [self] in
@@ -175,7 +181,7 @@ final class MobileCameraBackup {
         if backgroundTask != .invalid { UIApplication.shared.endBackgroundTask(backgroundTask); backgroundTask = .invalid }
     }
 
-    private func finish(_ result: Result<RecipeDocument, Error>) {
+    private func finish(_ result: Result<MobileCameraBackupResult, Error>) {
         guard phase != .finished else { return }
         phase = .finished; timer?.cancel(); timer = nil; usable = false
         endBackgroundTask()

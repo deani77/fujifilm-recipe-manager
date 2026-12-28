@@ -73,6 +73,7 @@ final class MobileUSBDiscovery: NSObject, ObservableObject, ICDeviceBrowserDeleg
     private enum Mode { case discovery, identity, backup }
     private var mode: Mode = .discovery
     @Published private(set) var backupDocument: RecipeDocument?
+    @Published private(set) var uploadBaseline: MobileUploadBaseline?
     @Published private(set) var backupSaved = false
     @Published private(set) var backupSaving = false
     var hasUnsavedBackup: Bool { backupDocument != nil && !backupSaved }
@@ -88,7 +89,7 @@ final class MobileUSBDiscovery: NSObject, ObservableObject, ICDeviceBrowserDeleg
     private func start(mode: Mode) {
         guard !scanning, !retryBlocked, !hasUnsavedBackup,
               identityOperation == nil, backupOperation == nil, !closeRequested else { return }
-        identity = nil; backupDocument = nil; backupSaved = false
+        identity = nil; backupDocument = nil; backupSaved = false; uploadBaseline = nil
         scanning = true; self.mode = mode
         let token = UUID(); generation = token
         // Reuse the already-running browser. Stopping ImageCaptureCore browsing
@@ -135,6 +136,7 @@ final class MobileUSBDiscovery: NSObject, ObservableObject, ICDeviceBrowserDeleg
     }
 
     func stop() {
+        uploadBaseline = nil
         if let backup = backupOperation {
             closeRequested = true
             status = "Cancelling backup; restoring the original slot if the connection is available…"
@@ -213,15 +215,18 @@ final class MobileUSBDiscovery: NSObject, ObservableObject, ICDeviceBrowserDeleg
 
     func beginBackup(transport: MobileBackupTransport) {
         guard identityOperation == nil, backupOperation == nil, !retryBlocked else { return }
-        scanning = true; mode = .backup; backupDocument = nil; backupSaved = false
+        scanning = true; mode = .backup; backupDocument = nil; backupSaved = false; uploadBaseline = nil
         status = "Reading C1–C4. Keep your phone awake and camera connected…"
         let token = generation
         let operation = MobileCameraBackup(transport: transport) { [weak self] result in
             guard let self, self.generation == token else { return }
             self.backupOperation = nil
             switch result {
-            case .success(let document):
-                self.backupDocument = document
+            case .success(let result):
+                self.backupDocument = result.document
+                if !self.closeRequested {
+                    self.uploadBaseline = try? MobileUploadBaseline(identity: result.identity, banks: result.banks, connection: UUID())
+                }
                 self.finish("Four slots read; original selector restored and session closed. Review the backup before saving.")
             case .failure(let error):
                 let message = error.localizedDescription
@@ -246,7 +251,7 @@ final class MobileUSBDiscovery: NSObject, ObservableObject, ICDeviceBrowserDeleg
 
     func discardPreview() {
         guard !scanning, hasUnsavedBackup else { return }
-        backupDocument = nil
+        backupDocument = nil; uploadBaseline = nil
         status = "Unsaved backup preview discarded. Camera and library unchanged."
     }
 
@@ -279,6 +284,7 @@ final class MobileUSBDiscovery: NSObject, ObservableObject, ICDeviceBrowserDeleg
         DispatchQueue.main.async { [weak self] in
             guard let self, let b = self.browser, b.native === browser else { return }
             self.refreshDevices(from: b)
+            self.uploadBaseline = nil
             if self.activeCameraID == ObjectIdentifier(device) {
                 if let backup = self.backupOperation { backup.disconnected(); return }
                 if let operation = self.identityOperation { operation.cancel(); return }
@@ -354,7 +360,14 @@ struct MobileUSBDiscoveryView: View {
                         if probe.hasUnsavedBackup { Button("Discard preview", role: .destructive) { probe.discardPreview() } }
                     }.mobileCard()
                 }
-                Section { Text("Recipe upload remains disabled.").foregroundStyle(.secondary).font(.caption) }.mobileCard()
+                if probe.backupSaved, let baseline = probe.uploadBaseline, !probe.scanning, !probe.retryBlocked {
+                    MobileUploadPreviewSection(baseline: baseline, recipes: library.document.recipes)
+                        .id(baseline.connection)
+                }
+                Section {
+                    Text("Upload preview only. Recipe writes to the camera remain disabled until physical validation.")
+                        .foregroundStyle(.secondary).font(.caption)
+                }.mobileCard()
             }
             .mobilePage()
             .alert("Read C1–C4 from camera?", isPresented: $confirmBackup) {

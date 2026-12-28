@@ -48,7 +48,7 @@ struct MobileLibraryView: View {
                 Section {
                     Label("Offline library", systemImage: "checkmark.shield")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                    Text("X-M5 · C1–C4 recipe format\nUSB identity and backup available; recipe upload disabled.")
+                    Text("X-M5 · C1–C4 recipe format\nUSB identity, backup and upload preview available; camera writes disabled.")
                         .font(.caption).foregroundStyle(.secondary)
                 }.mobileCard()
                 if let notice = library.notice { Section { Text(notice).font(.caption).foregroundStyle(.secondary) }.mobileCard() }

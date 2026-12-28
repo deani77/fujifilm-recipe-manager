@@ -46,7 +46,10 @@ final class MobileCameraBackupTests: XCTestCase {
         let done = expectation(description: "complete backup")
         let backup = MobileCameraBackup(transport: transport) { result in
             do {
-                let document = try result.get()
+                let snapshot = try result.get()
+                let document = snapshot.document
+                XCTAssertEqual(snapshot.banks.map(\.bank), [1,2,3,4])
+                XCTAssertEqual(snapshot.identity.model, "X-M5")
                 XCTAssertEqual(document.recipes.map(\.name), ["Slot 1","Slot 2","Slot 3","Slot 4"])
                 XCTAssertEqual(transport.selected, [1,2,3,4,3]); XCTAssertEqual(transport.closed,1)
             } catch { XCTFail(error.localizedDescription) }
@@ -124,5 +127,15 @@ final class MobileCameraBackupTests: XCTestCase {
         XCTAssertEqual(library.document, original)
         coordinator.saveBackup(to: library.backups)
         XCTAssertEqual(try library.backups.entries().count,1)
+        let source = try XCTUnwrap(coordinator.uploadBaseline)
+        XCTAssertEqual(source.banks.map(\.bank), [1,2,3,4])
+        let commandCount = transport.commands.count
+        let plan = try source.prepare(recipe: Recipe(name: "Proposed Look"), target: 4)
+        XCTAssertEqual(plan.preview.target, 4)
+        XCTAssertEqual(plan.preview.existingName, "Slot 4")
+        XCTAssertFalse(plan.preview.changes.isEmpty)
+        XCTAssertEqual(transport.commands.count, commandCount, "Preview cannot send USB commands")
+        coordinator.stop()
+        XCTAssertNil(coordinator.uploadBaseline)
     }
 }

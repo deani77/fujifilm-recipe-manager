@@ -294,6 +294,129 @@ final class CameraUploadTests: XCTestCase {
         XCTAssertEqual(camera.rejectedAfterInvalidation,1)
         XCTAssertEqual(camera.submitted.last,.write(camera.recipeWrites[0].1))
     }
+
+    func testMobileUploadBaselineRejectsIncompleteOrInconsistentBank() throws {
+        let camera = SimulatedCamera()
+        let banks = camera.snapshots
+        let connection = UUID()
+        XCTAssertThrowsError(try MobileUploadBaseline(identity: identity, banks: Array(banks.dropLast()), connection: connection))
+        var changed = banks
+        var values = changed[0].values
+        values.removeValue(forKey: .clarity)
+        changed[0] = CameraBankSnapshot(bank: 1, values: values, unsupported: [])
+        XCTAssertThrowsError(try MobileUploadBaseline(identity: identity, banks: changed, connection: connection))
+        changed[0] = CameraBankSnapshot(bank: 1, values: banks[0].values, unsupported: [FujifilmBankProperty.clarity.rawValue])
+        XCTAssertThrowsError(try MobileUploadBaseline(identity: identity, banks: changed, connection: connection))
+        let other = CameraIdentity(manufacturer: "UNKNOWN", model: "X-M5", firmware: "1.30", advertisedPropertyCount: 61)
+        XCTAssertThrowsError(try MobileUploadBaseline(identity: other, banks: banks, connection: connection))
+    }
+
+    @MainActor func testMobileUploadRejectsWrongConfirmationAndCameraWithoutCommands() async throws {
+        let camera = SimulatedCamera()
+        let connection = UUID()
+        let baseline = try MobileUploadBaseline(identity: identity, banks: camera.snapshots, connection: connection)
+        let draft = try baseline.prepare(recipe: recipe(["clarity": .number(-1)]), target: 4)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = RecipeBackupStore(root: root)
+        let operation = MobileUploadExecution(draft: draft)
+        for (id, slot, official, still, device) in [
+            (UUID(), UInt16(4), true, true, connection),
+            (draft.id, UInt16(3), true, true, connection),
+            (draft.id, UInt16(4), false, true, connection),
+            (draft.id, UInt16(4), true, false, connection),
+            (draft.id, UInt16(4), true, true, UUID())
+        ] {
+            do {
+                try await operation.execute(confirmedID: id, target: slot, officialBackup: official, jpegStillSlot: still,
+                    connection: device, identity: identity, backups: store) { try camera.exchange($0) }
+                XCTFail("Invalid approval must fail")
+            } catch { XCTAssertTrue(camera.submitted.isEmpty) }
+        }
+        XCTAssertFalse(operation.attempted)
+        XCTAssertNil(operation.snapshotURL)
+    }
+
+    @MainActor func testMobileUploadCreatesSnapshotAndVerifiesOnlySelectedSlot() async throws {
+        let camera = SimulatedCamera()
+        let connection = UUID()
+        let original = camera.snapshots
+        let baseline = try MobileUploadBaseline(identity: identity, banks: original, connection: connection)
+        let draft = try baseline.prepare(recipe: recipe(["clarity": .number(-1)]), target: 4)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = RecipeBackupStore(root: root)
+        let operation = MobileUploadExecution(draft: draft)
+        try await operation.execute(confirmedID: draft.id, target: 4, officialBackup: true, jpegStillSlot: true,
+            connection: connection, identity: identity, backups: store) { command in
+            if case .write = command {
+                let path = try XCTUnwrap(operation.snapshotURL)
+                let saved = try RecipeBackupStore.read(path)
+                XCTAssertEqual(saved.recipes.map(\.name), ["Old C1","Old C2","Old C3","Old C4"])
+            }
+            return try camera.exchange(command)
+        }
+        XCTAssertEqual(camera.recipeWrites.map(\.0), [4,4])
+        XCTAssertEqual(camera.selector, 2)
+        XCTAssertEqual(camera.banks[4]?[.clarity], SimulatedCamera.word(UInt16(bitPattern: -10)))
+        XCTAssertEqual(Array(camera.snapshots.prefix(3)), Array(original.prefix(3)))
+        XCTAssertEqual(try store.entries().map(\.kind), [.beforeUpload])
+        let count = camera.submitted.count
+        do {
+            try await operation.execute(confirmedID: draft.id, target: 4, officialBackup: true, jpegStillSlot: true,
+                connection: connection, identity: identity, backups: store) { try camera.exchange($0) }
+            XCTFail("A consumed preview cannot execute again")
+        } catch { XCTAssertEqual(camera.submitted.count, count) }
+    }
+
+    @MainActor func testMobileUploadRejectsBaselineDriftAndSnapshotFailure() async throws {
+        for drift in [true, false] {
+            let camera = SimulatedCamera()
+            let connection = UUID()
+            let baseline = try MobileUploadBaseline(identity: identity, banks: camera.snapshots, connection: connection)
+            let draft = try baseline.prepare(recipe: recipe(), target: 4)
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: root) }
+            if drift { camera.banks[1]![.clarity] = SimulatedCamera.word(10) }
+            else { try Data([1]).write(to: root) } // Not a directory: snapshot must fail.
+            let operation = MobileUploadExecution(draft: draft)
+            do {
+                try await operation.execute(confirmedID: draft.id, target: 4, officialBackup: true, jpegStillSlot: true,
+                    connection: connection, identity: identity, backups: RecipeBackupStore(root: root)) { try camera.exchange($0) }
+                XCTFail("Unverified baseline or snapshot must stop upload")
+            } catch {
+                XCTAssertTrue(camera.recipeWrites.isEmpty)
+                XCTAssertEqual(camera.selector, 2)
+                XCTAssertNil(operation.snapshotURL)
+            }
+        }
+    }
+
+    @MainActor func testMobileUploadCancellationStopsSubsequentRecipeWritesAndRestoresSelector() async throws {
+        let camera = SimulatedCamera()
+        let connection = UUID()
+        let baseline = try MobileUploadBaseline(identity: identity, banks: camera.snapshots, connection: connection)
+        let draft = try baseline.prepare(recipe: recipe(["clarity": .number(-1)]), target: 4)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let operation = MobileUploadExecution(draft: draft)
+        var cancelled = false
+        do {
+            try await operation.execute(confirmedID: draft.id, target: 4, officialBackup: true, jpegStillSlot: true,
+                connection: connection, identity: identity, backups: RecipeBackupStore(root: root),
+                isCancelled: { cancelled }) { command in
+                let result = try camera.exchange(command)
+                if case .write = command { cancelled = true }
+                return result
+            }
+            XCTFail("Cancelled upload must not report success")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("original selector restored"))
+            XCTAssertEqual(camera.recipeWrites.count, 1)
+            XCTAssertEqual(camera.selector, 2)
+            XCTAssertNotNil(operation.snapshotURL)
+        }
+    }
+
 }
 
 private final class SimulatedCamera {
