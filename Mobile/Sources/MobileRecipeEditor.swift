@@ -22,14 +22,14 @@ struct MobileRecipeEditor: View {
                     TextField("Author", text: $draft.author)
                     TextField("Source / attribution", text: $draft.source)
                     TextField("Notes", text: $draft.notes, axis: .vertical).lineLimit(3...6)
-                }
+                }.mobileCard()
                 Section("Image quality settings") {
                     ForEach(RecipeParameter.all) { spec in
                         setting(spec)
                             .disabled(draft.original.parameters[spec.id]?.isEditableScalar == false ||
                                       !RecipeParameter.isEnabled(spec.id, values: draft.values))
                     }
-                }
+                }.mobileCard()
                 Section("X-M5 compatibility") {
                     if draft.issues.isEmpty {
                         Label("Local recipe checks passed.", systemImage: "checkmark.circle")
@@ -47,9 +47,10 @@ struct MobileRecipeEditor: View {
                         if !isNew { Text("Imported values can be preserved locally.").font(.caption) }
                     }
                     Text("Saving changes only this library, not the camera.").font(.caption)
-                }
-                if let error { Section { Text(error).foregroundStyle(.red) } }
+                }.mobileCard()
+                if let error { Section { Text(error).foregroundStyle(.red) }.mobileCard() }
             }
+            .mobilePage()
             .navigationTitle(isNew ? "New recipe" : "Edit recipe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -59,6 +60,7 @@ struct MobileRecipeEditor: View {
                         do { try onSave(draft.recipe(), isNew); dismiss() }
                         catch { self.error = error.localizedDescription }
                     }
+                    .mobileRoseAction()
                     .disabled(isNew && !draft.issues.isEmpty)
                     .accessibilityIdentifier("save-recipe")
                 }

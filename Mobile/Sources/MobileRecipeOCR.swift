@@ -116,7 +116,7 @@ struct MobileRecipeOCRView: View {
                         ProgressView("Recognizing text…")
                         Button("Cancel recognition", role: .cancel) { cancelScan() }
                     }
-                }
+                }.mobileCard()
                 Section("Recognized text — check and edit") {
                     TextEditor(text: $text)
                         .frame(minHeight: 180)
@@ -127,9 +127,9 @@ struct MobileRecipeOCRView: View {
                     Button("Review text", systemImage: "text.magnifyingglass") {
                         textFocused = false
                         result = RecipeTextRecognition.parse(text)
-                    }.disabled(busy || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }.mobileRoseAction().disabled(busy || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("recipe-ocr-review")
-                }
+                }.mobileCard()
                 if let result {
                     Section("Recognized settings (\(result.values.count))") {
                         ForEach(RecipeParameter.all) { spec in
@@ -138,13 +138,13 @@ struct MobileRecipeOCRView: View {
                             }
                         }
                         if result.values.isEmpty { Text("No settings recognized.").foregroundStyle(.secondary) }
-                    }
+                    }.mobileCard()
                     if !result.warnings.isEmpty {
                         Section("Needs your review") {
                             ForEach(Array(result.warnings.enumerated()), id: \.offset) { _, warning in
                                 Text(warning).foregroundStyle(.orange)
                             }
-                        }
+                        }.mobileCard()
                     }
                     Section {
                         Text("Check every value against the original. Unrecognized settings remain blank. Choose a name and attribution in the editor; nothing is saved automatically.")
@@ -153,10 +153,11 @@ struct MobileRecipeOCRView: View {
                             onReview(result.draft)
                         }.disabled(result.values.isEmpty || busy)
                             .accessibilityIdentifier("recipe-ocr-edit")
-                    }
+                    }.mobileCard()
                 }
                 if let error { Section { Text(error).foregroundStyle(.red) } }
             }
+            .mobilePage()
             .navigationTitle("Import from screenshot")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }

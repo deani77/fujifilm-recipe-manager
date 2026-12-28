@@ -3,11 +3,12 @@ import SwiftUI
 @main
 struct RecipeManagerMobileApp: App {
     @StateObject private var library = MobileLibrary()
+    @StateObject private var usbProbe = MobileUSBDiscovery()
 
     var body: some Scene {
         WindowGroup {
-            MobileLibraryView(library: library)
-                .tint(Color(red: 0.02, green: 0.37, blue: 0.35))
+            MobileLibraryView(library: library, usbProbe: usbProbe)
+                .tint(MobileTheme.control)
         }
     }
 }
