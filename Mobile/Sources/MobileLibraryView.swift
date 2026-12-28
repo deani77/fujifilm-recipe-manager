@@ -37,6 +37,8 @@ struct MobileLibraryView: View {
     @State private var showingBackups = false
     @State private var queuedBackupImport: RecipeDocument?
     @State private var deletion: Recipe?
+    @State private var showingOCR = false
+    @State private var queuedOCRRecipe: Recipe?
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
@@ -77,6 +79,7 @@ struct MobileLibraryView: View {
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
+                        Button("Import from screenshot", systemImage: "text.viewfinder") { showingOCR = true }.disabled(!library.canSave).accessibilityIdentifier("open-recipe-ocr")
                         Button("Import JSON", systemImage: "square.and.arrow.down") { importing = true }.disabled(!library.canSave)
                         Button("Export JSON", systemImage: "square.and.arrow.up") { prepareExport() }.disabled(!library.canSave)
                         Button("Backups", systemImage: "clock.arrow.circlepath") { showingBackups = true }
@@ -95,6 +98,17 @@ struct MobileLibraryView: View {
             MobileRecipeEditor(recipe: request.recipe, isNew: request.isNew) { recipe, new in
                 selection = try library.save(recipe, isNew: new)
                 compactColumn = .detail
+            }
+        }
+        .sheet(isPresented: $showingOCR, onDismiss: {
+            if let recipe = queuedOCRRecipe {
+                queuedOCRRecipe = nil
+                editor = EditorRequest(recipe: recipe, isNew: true)
+            }
+        }) {
+            MobileRecipeOCRView { recipe in
+                queuedOCRRecipe = recipe
+                showingOCR = false
             }
         }
         .sheet(item: $pendingImport) { request in
