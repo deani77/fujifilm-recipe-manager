@@ -63,3 +63,36 @@ extension MobileLibraryUITests {
         XCTAssertTrue(app.buttons["new-recipe"].waitForExistence(timeout: 10))
     }
 }
+
+extension MobileLibraryUITests {
+    func testUSBDiscoveryRequiresExplicitScan() {
+        let app = XCUIApplication()
+        continueAfterFailure = false
+        app.launch()
+        let menu = app.buttons["Library actions"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 15))
+        menu.tap()
+        let action = app.buttons["open-usb-discovery"]
+        if action.waitForExistence(timeout: 5) { action.tap() }
+        else { app.buttons["Camera connection"].tap() }
+        let scan = app.buttons["start-usb-discovery"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 10))
+        XCTAssertTrue(scan.isEnabled)
+        XCTAssertTrue(app.buttons["read-usb-identity"].exists)
+        XCTAssertTrue(app.staticTexts["usb-discovery-status"].label.contains("tap Scan USB"))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Petrol mobile camera screen"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        XCTAssertTrue(app.staticTexts["Recipe upload remains disabled."].exists)
+        let backup = app.buttons["backup-usb-banks"]
+        XCTAssertTrue(backup.exists)
+        backup.tap()
+        XCTAssertTrue(app.buttons["Read and restore original slot"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(scan.isEnabled)
+        XCTAssertTrue(app.staticTexts["usb-discovery-status"].label.contains("tap Scan USB"))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+    }
+}

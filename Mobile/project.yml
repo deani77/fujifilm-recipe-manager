@@ -10,7 +10,7 @@ targets:
   RecipeManagerMobile:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources: [Sources, Resources]
     dependencies:
       - package: RecipeCore
         product: RecipeCore
@@ -19,8 +19,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.deani77.fujifilmrecipe.mobile
         PRODUCT_NAME: RecipeManagerMobile
         PRODUCT_MODULE_NAME: RecipeManagerMobile
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Fuji Recipes
+        INFOPLIST_KEY_NSCameraUsageDescription: Detect your connected Fujifilm USB camera for the connection test.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         TARGETED_DEVICE_FAMILY: '1,2'

@@ -26,6 +26,7 @@ private struct ImportRequest: Identifiable {
 
 struct MobileLibraryView: View {
     @ObservedObject var library: MobileLibrary
+    @ObservedObject var usbProbe: MobileUSBDiscovery
     @State private var query = ""
     @State private var selection: UUID?
     @State private var compactColumn = NavigationSplitViewColumn.sidebar
@@ -38,6 +39,7 @@ struct MobileLibraryView: View {
     @State private var queuedBackupImport: RecipeDocument?
     @State private var deletion: Recipe?
     @State private var showingOCR = false
+    @State private var showingUSB = false
     @State private var queuedOCRRecipe: Recipe?
 
     var body: some View {
@@ -46,20 +48,23 @@ struct MobileLibraryView: View {
                 Section {
                     Label("Offline library", systemImage: "checkmark.shield")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                    Text("X-M5 · C1–C4 recipe format\nCamera transfer unavailable in this version.")
+                    Text("X-M5 · C1–C4 recipe format\nUSB identity and backup available; recipe upload disabled.")
                         .font(.caption).foregroundStyle(.secondary)
-                }
-                if let notice = library.notice { Section { Text(notice).font(.caption).foregroundStyle(.secondary) } }
+                }.mobileCard()
+                if let notice = library.notice { Section { Text(notice).font(.caption).foregroundStyle(.secondary) }.mobileCard() }
                 Section("My recipes (\(library.document.recipes.count))") {
                     ForEach(library.document.recipes(matching: query)) { recipe in
                         NavigationLink(value: recipe.id) {
-                            VStack(alignment: .leading, spacing: 4) {
+                            HStack { VStack(alignment: .leading, spacing: 4) {
                                 Text(recipe.name).font(.headline)
                                 Text(recipe.parameters["filmSimulation"]?.displayText ?? "Film simulation not specified")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             .padding(.vertical, 6)
-                        }
+                            Spacer()
+                            if selection == recipe.id { Circle().fill(MobileTheme.rose).frame(width: 9, height: 9) }
+                            }
+                        }.mobileCard()
                     }
                     if library.document.recipes(matching: query).isEmpty {
                         ContentUnavailableView(query.isEmpty ? "No recipes yet" : "No matches",
@@ -69,16 +74,18 @@ struct MobileLibraryView: View {
                     }
                 }
             }
+            .mobilePage()
             .navigationTitle("Fuji Recipes")
             .searchable(text: $query, prompt: "Search recipes")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { editor = EditorRequest(recipe: Recipe(name: ""), isNew: true) } label: {
                         Label("New recipe", systemImage: "plus")
-                    }.disabled(!library.canSave).accessibilityIdentifier("new-recipe")
+                    }.mobileCard().disabled(!library.canSave).accessibilityIdentifier("new-recipe")
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
+                        Button("Camera connection", systemImage: "cable.connector") { showingUSB = true }.accessibilityIdentifier("open-usb-discovery")
                         Button("Import from screenshot", systemImage: "text.viewfinder") { showingOCR = true }.disabled(!library.canSave).accessibilityIdentifier("open-recipe-ocr")
                         Button("Import JSON", systemImage: "square.and.arrow.down") { importing = true }.disabled(!library.canSave)
                         Button("Export JSON", systemImage: "square.and.arrow.up") { prepareExport() }.disabled(!library.canSave)
@@ -94,6 +101,7 @@ struct MobileLibraryView: View {
                 ContentUnavailableView("Select a recipe", systemImage: "camera.aperture", description: Text("Choose a recipe from your library."))
             }
         }
+        .sheet(isPresented: $showingUSB) { MobileUSBDiscoveryView(probe: usbProbe, library: library) }
         .sheet(item: $editor) { request in
             MobileRecipeEditor(recipe: request.recipe, isNew: request.isNew) { recipe, new in
                 selection = try library.save(recipe, isNew: new)
@@ -119,6 +127,7 @@ struct MobileLibraryView: View {
                         ForEach(request.document.recipes) { Text($0.name) }
                     }
                 }
+                .mobilePage()
                 .navigationTitle("Review import")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -180,12 +189,12 @@ struct MobileLibraryView: View {
                     if !recipe[text: "source"].isEmpty { Text(recipe[text: "source"]).font(.caption) }
                     if !recipe[text: "notes"].isEmpty { Text(recipe[text: "notes"]).font(.body) }
                 }.padding(.vertical, 6)
-            }
+            }.mobileCard()
             Section("Image quality settings") {
                 ForEach(RecipeParameter.all) { spec in
                     LabeledContent(spec.label, value: recipe.parameters[spec.id]?.displayText ?? "Not specified")
                 }
-            }
+            }.mobileCard()
             Section("Library actions") {
                 Button("Edit recipe", systemImage: "slider.horizontal.3") { editor = EditorRequest(recipe: recipe, isNew: false) }
                 Button("Duplicate recipe", systemImage: "plus.square.on.square") {
@@ -193,8 +202,9 @@ struct MobileLibraryView: View {
                     catch { library.error = error.localizedDescription }
                 }
                 Button("Delete recipe", systemImage: "trash", role: .destructive) { deletion = recipe }
-            }.disabled(!library.canSave)
+            }.mobileCard().disabled(!library.canSave)
         }
+        .mobilePage()
         .navigationTitle(recipe.name)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -227,6 +237,7 @@ private struct MobileBackupsView: View {
                 }
                 if let error { Text(error).foregroundStyle(.red) }
             }
+            .mobilePage()
             .navigationTitle("Backups")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .task {
@@ -246,10 +257,11 @@ private struct BackupDetail: View {
         List {
             if let document {
                 Section("Saved recipes") { ForEach(document.recipes) { Text($0.name) } }
-                Button("Review import", systemImage: "square.and.arrow.down") { onImport(document) }
+                Button("Review import", systemImage: "square.and.arrow.down") { onImport(document) }.mobileRoseAction()
             } else if let error { Text(error).foregroundStyle(.red) }
             else { ProgressView() }
         }
+        .mobilePage()
         .navigationTitle(entry.kind.label)
         .task {
             do { document = try RecipeBackupStore.read(entry.url) }

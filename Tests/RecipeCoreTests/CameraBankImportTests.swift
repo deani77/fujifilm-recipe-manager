@@ -122,4 +122,47 @@ final class CameraBankImportTests: XCTestCase {
         XCTAssertNil(recipe.parameters["color"])
         XCTAssertEqual(recipe.fields["cameraImport"]?.object?["rawPropertiesLEHex"]?.object?["0xD19F"], .string("0080"))
     }
+    func testCooperativeCancellationRestoresOnceWithoutTaskCancellation() async {
+        var selector: UInt16 = 3
+        var selected: [UInt16] = []
+        var cancelled = false
+        do {
+            _ = try await CameraBankReader.read(identity: identity, shouldCancel: { cancelled }) { command in
+                switch command {
+                case .select(let bank): selected.append(bank); selector = bank; return Data()
+                case .read(.selector): return self.data(selector)
+                case .read(.name): cancelled = true; return Data([3,67,0,UInt8(48+selector),0,0,0])
+                default: XCTFail("Regular read advanced after cancellation"); return Data()
+                }
+            }
+            XCTFail("Cancelled backup must not return snapshots")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("original selector restored")) }
+        XCTAssertEqual(selected, [1,3]); XCTAssertEqual(selector,3)
+    }
+
+    func testCancelledBeforeReadMakesNoSelectorCommand() async {
+        var calls = [BankImportCommand]()
+        do {
+            _ = try await CameraBankReader.read(identity: identity, shouldCancel: { true }) { calls.append($0); return Data() }
+            XCTFail("Expected cancellation")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("cancelled")) }
+        XCTAssertTrue(calls.isEmpty)
+    }
+    func testCancellationWhileSelectingSkipsNormalReadback() async {
+        var selector: UInt16 = 3
+        var calls = [BankImportCommand]()
+        var cancelled = false
+        do {
+            _ = try await CameraBankReader.read(identity: identity, shouldCancel: { cancelled }) { command in
+                calls.append(command)
+                switch command {
+                case .read(.selector): return self.data(selector)
+                case .select(let bank): selector = bank; if bank == 1 { cancelled = true }; return Data()
+                default: XCTFail("Cancelled selection must not read regular properties"); return Data()
+                }
+            }
+            XCTFail("Expected cancellation")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("original selector restored")) }
+        XCTAssertEqual(calls,[.read(.selector),.select(1),.select(3),.read(.selector)])
+    }
 }

@@ -78,8 +78,10 @@ public enum CameraBankReader {
     /// Requires an open, exclusively owned session. The caller must invalidate its
     /// transport on timeout/disconnect so restoration cannot overlap a pending command.
     public static func read(identity: CameraIdentity,
+                            shouldCancel: () async -> Bool = { false },
                             exchange: (BankImportCommand) async throws -> Data) async throws -> [CameraBankSnapshot] {
         let profile = try CameraProfile.requireTransferSupport(identity)
+        guard !(await shouldCancel()) else { throw CameraImportError.invalid("Import cancelled before selector read") }
         let original = try word(try await exchange(.read(.selector)), property: .selector)
         guard profile.slots.contains(original) else {
             throw CameraImportError.invalid("Original selector is outside C1–C4; refusing to change it")
@@ -88,14 +90,17 @@ public enum CameraBankReader {
         var failure: Error?
         do {
             for bank in profile.slots {
+                guard !(await shouldCancel()) else { throw CameraImportError.invalid("Import cancelled") }
                 _ = try await exchange(.select(bank))
                 try await Task.sleep(nanoseconds: 100_000_000)
+                guard !(await shouldCancel()) else { throw CameraImportError.invalid("Import cancelled") }
                 guard try word(try await exchange(.read(.selector)), property: .selector) == bank else {
                     throw CameraImportError.invalid("Bank selector read-back mismatch")
                 }
                 var values: [FujifilmBankProperty: Data] = [:]
                 var unsupported: [UInt16] = []
                 for property in FujifilmBankProperty.allCases where property != .selector {
+                    guard !(await shouldCancel()) else { throw CameraImportError.invalid("Import cancelled") }
                     do {
                         let data = try await exchange(.read(property))
                         _ = try FujifilmPropertyValue.decode(data, for: property)
@@ -120,6 +125,7 @@ public enum CameraBankReader {
             throw CameraImportError.invalid("Import stopped. Original selector restoration is UNCONFIRMED: \(error.localizedDescription). No recipe-setting writes were sent. Earlier error: \(failure?.localizedDescription ?? "none")")
         }
         if let failure { throw CameraImportError.invalid("Import stopped; original selector restored. \(failure.localizedDescription)") }
+        if await shouldCancel() { throw CameraImportError.invalid("Import cancelled; original selector restored.") }
         return snapshots
     }
     private static func word(_ data: Data, property: FujifilmBankProperty) throws -> UInt16 {
