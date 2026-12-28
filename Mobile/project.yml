@@ -1,0 +1,62 @@
+name: FujifilmRecipeManagerMobile
+options:
+  deploymentTarget:
+    iOS: '17.0'
+  createIntermediateGroups: true
+packages:
+  RecipeCore:
+    path: ..
+targets:
+  RecipeManagerMobile:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: RecipeCore
+        product: RecipeCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.deani77.fujifilmrecipe.mobile
+        PRODUCT_NAME: RecipeManagerMobile
+        PRODUCT_MODULE_NAME: RecipeManagerMobile
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Fuji Recipes
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        TARGETED_DEVICE_FAMILY: '1,2'
+        MARKETING_VERSION: '0.1.0'
+        CURRENT_PROJECT_VERSION: '1'
+        SWIFT_VERSION: '5.0'
+  RecipeManagerMobileTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: RecipeManagerMobile
+      - package: RecipeCore
+        product: RecipeCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.deani77.fujifilmrecipe.mobile.tests
+        SWIFT_VERSION: '5.0'
+  RecipeManagerMobileUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: RecipeManagerMobile
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.deani77.fujifilmrecipe.mobile.uitests
+        SWIFT_VERSION: '5.0'
+schemes:
+  RecipeManagerMobile:
+    build:
+      targets:
+        RecipeManagerMobile: all
+    test:
+      targets:
+        - RecipeManagerMobileTests
+        - RecipeManagerMobileUITests

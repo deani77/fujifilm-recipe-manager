@@ -23,6 +23,19 @@ open "/tmp/RecipeManagerPreview/Fujifilm Recipe Manager.app"
 
 The script signs in a temporary folder and outputs a ZIP, avoiding cloud-sync metadata being attached to a loose bundle before archiving. Extract into a local folder (such as Downloads) to run it. The bundle includes USB and user-selected-file entitlements, with no network entitlements. It is a development build, not notarized or signed for public distribution. Builds target the current host architecture. Open `Package.swift` in Xcode to inspect the source.
 
+## iPhone and iPad (offline development build)
+
+The independent SwiftUI mobile target lives in `Mobile/` and links the existing `RecipeCore` library. It uses the same versioned recipe JSON as the Mac and Windows versions. This phase supports local creation, editing, search, duplication, deletion with recovery, JSON import/export and backup browsing. Imports add new recipes and preserve identical entries; conflicting names or metadata are refused as a whole, with the incoming document retained as a backup. Backups can recover a deleted recipe into a readable library; if the active library itself cannot be loaded, all writes and backup imports remain locked until it is repaired or replaced separately. No camera connectivity, wireless permissions, gallery access, firmware or camera writes are included.
+
+Generate and build the simulator project using Xcode and XcodeGen:
+
+```sh
+xcodegen generate --spec Mobile/project.yml
+open Mobile/FujifilmRecipeManagerMobile.xcodeproj
+```
+
+Select the `RecipeManagerMobile` scheme and an iPhone or iPad simulator. To run the mobile tests, choose Product → Test. The app requires iOS/iPadOS 17 or newer and stores its own library in its app container, separate from desktop libraries. Transfer a recipe library manually through Files using Import JSON or Export JSON; there is no cloud dependency or automatic sync. A signed device installation and cable-only USB transport are separate phases. The intended connection is USB-C using the existing Fujifilm PTP approach where iOS permits it; read-only camera discovery and recipe download must be validated on a real device before any upload is enabled. Bluetooth and Wi-Fi camera transport are out of scope.
+
 ## Library
 
 Use **New recipe**, enter the recipe and attribution, then **Save recipe**. Blank settings remain unspecified; numbers use display units rather than PTP values. Saving edits the local library. Uploading to a chosen camera slot is a separate preview and confirmation. Unsupported/imported fields are retained locally.
